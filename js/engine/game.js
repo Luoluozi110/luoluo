@@ -1213,7 +1213,7 @@ export class Game {
 
   /* ------------------------------------------------------ 派生数据 */
   get lianUnlocked() {
-    return this.s.attrs.lian >= 8
+    return this.s.attrs.lian >= R.LIAN_THRESHOLD
       || this.s.passive.some(t => t.effect && t.effect.type === 'unlock_lian');
   }
 
@@ -3295,7 +3295,7 @@ export class Game {
     const npcAttrs = session.npc.attrs;
     // 意图锁定：机制 NPC 用 createSession 锁定的意图文体/文风；普通 NPC 走旧规则
     const npcStyle = (session.intentLocked && session.intentLocked.style)
-      ? session.intentLocked.style : R.pickNpcStyle(npcAttrs, npcAttrs.lian >= 8, battleCoef);
+      ? session.intentLocked.style : R.pickNpcStyle(npcAttrs, undefined, battleCoef);
     const npcManner = (session.intentLocked && session.intentLocked.manner)
       ? session.intentLocked.manner : R.pickNpcManner(af.matrix, session.npcManners, session.theme);
     const npcAff = R.affinityValue(af.matrix, npcManner, session.theme);

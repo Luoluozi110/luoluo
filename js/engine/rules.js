@@ -16,6 +16,7 @@ export const ATTR_KEYS = ['shi', 'ci', 'lian', 'bi', 'xue', 'si'];
 export const ATTR_NAMES = {
   shi: '诗力', ci: '词力', lian: '联力', bi: '笔力', xue: '学力', si: '思力'
 };
+export const LIAN_THRESHOLD = 8;
 export const CREATIVE_KEYS = ['shi', 'ci', 'lian'];   // 创作力（金）
 export const BASIC_KEYS = ['bi', 'xue', 'si'];        // 基本功（青）
 export const STYLE_NAMES = { shi: '诗', ci: '词', lian: '联' };
@@ -389,8 +390,8 @@ export function expectedScore(attrs, style, coef) {
 }
 
 /** NPC 自动选文体：取期望分最高者（联力 <8 同样受限） */
-export function pickNpcStyle(attrs, lianUnlocked, coef) {
-  const cands = CREATIVE_KEYS.filter(s => s !== 'lian' || lianUnlocked || (attrs.lian || 0) >= 80);
+export function pickNpcStyle(attrs, lianUnlocked = (attrs.lian || 0) >= LIAN_THRESHOLD, coef) {
+  const cands = CREATIVE_KEYS.filter(s => s !== 'lian' || lianUnlocked);
   let best = cands[0], bestV = -1;
   for (const s of cands) {
     const v = expectedScore(attrs, s, coef);
@@ -475,7 +476,7 @@ export function pickIntentionStyle(npcAttrs, tpl, biasMult) {
   const bias = num(biasMult, 1);
   const bottom = num(tpl && tpl.bottom, 0.78);
   const biasStyle = tpl && tpl.signatureBias && tpl.signatureBias.style;
-  const cands = CREATIVE_KEYS.filter(s => s !== 'lian' || (npcAttrs.lian || 0) >= 80);
+  const cands = CREATIVE_KEYS.filter(s => s !== 'lian' || (npcAttrs.lian || 0) >= LIAN_THRESHOLD);
   const scores = {};
   for (const s of cands) scores[s] = expectedScore(npcAttrs, s);
   const best = cands.reduce((a, b) => (scores[b] > scores[a] ? b : a), cands[0]);
