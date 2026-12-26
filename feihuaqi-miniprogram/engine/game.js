@@ -73,6 +73,34 @@ const SCHOOL_TALENT_CONVERSION_DEFAULTS = Object.freeze({
   cizong_bi: { label: '焚稿悟心', resource: 'manuscript', cost: 3, chance: 0.50, maxAttempts: 2, perPhase: 1, desc: '消耗稿页，焚稿反思以淬炼文心。' }
 });
 
+/** 择派与开局共用同一份快照。预览不写入存档、不消费火种。 */
+export function schoolStartPreview(cfg, school, {tutorial=false, store=Album.loadStore()}={}) {
+  const mastery = (store.mastery || {})[school.id] || Album.masteryEntry(0);
+  const masteryLevel = Math.max(1, Number(mastery.level) || 1);
+  const masterAttrGain = (masteryLevel - 1) * Album.MASTERY_ATTR_PER_LEVEL;
+  const base = {...cfg.attrs.initial};
+  const schoolBonus = cfg.attrs.schoolBonus ?? 3;
+  base[school.attr] = (base[school.attr] || 0) + schoolBonus + masterAttrGain;
+  const flame = tutorial ? null : Reincarnate.peek();
+  const added = {};
+  for (const key of R.ATTR_KEYS) {
+    const value = Math.floor(Number(flame?.attrs?.[key]) || 0);
+    if (value > 0) {
+      added[key] = value;
+      base[key] = (base[key] || 0) + value;
+    }
+  }
+  const talent = cfg.talentById.get(school.talent);
+  const up = cfg.talentUpgradeById?.get(school.talent);
+  const level = Math.min(Math.max(1, Number(up?.maxLevel) || 1), Math.max(1, Codex.getTalentLevel(school.talent) || 1));
+  const effect = up?.levels?.[level - 1]?.effect || talent?.effect;
+  const bonus = effect?.type === 'attr_flat' ? effect.attrs : {};
+  // 入局由 grantTalent 施加一次常驻属性，面板在此提前展示该结果。
+  const attrs = {...base};
+  for (const key of R.ATTR_KEYS) attrs[key] = Math.max(0, (attrs[key] || 0) + (Number(bonus?.[key]) || 0));
+  return {attrs,base,masteryLevel,masterAttrGain,schoolBonus,flame,added,talent,level,bonus};
+}
+
 export class Game {
   constructor(cfg, ui, rand = Math.random) {
     this.cfg = cfg || {};
@@ -853,29 +881,11 @@ export class Game {
     // 避免把此前已经拥有的文心等级误报为本局所得。
     this._crossRunCodexBefore = Codex.loadCodex();
     const school = cfg.schools.find(s => s.id === schoolId) || cfg.schools[0];
-    const attrs = { ...cfg.attrs.initial };
-    attrs[school.attr] = (attrs[school.attr] || 0) + (cfg.attrs.schoolBonus ?? 3);
-
-    // 流派熟练度：读该派跨局积累的等级，叠加主属性（每级 +MASTERY_ATTR_PER_LEVEL）
-    const mastery = Album.loadStore().mastery || {};
-    const mEntry = mastery[school.id] || Album.masteryEntry(0);
-    this.masteryLevel = mEntry.level || 1;
-    const masterAttrGain = (this.masteryLevel - 1) * Album.MASTERY_ATTR_PER_LEVEL;
-    if (masterAttrGain > 0) {
-      attrs[school.attr] = (attrs[school.attr] || 0) + masterAttrGain;
-    }
-    const _masteryGain = masterAttrGain;   // 供下方日志
-
-    // 照我传灯·跨局传承：消费上一局点亮的「传承火种」，继承其 80%~100% 属性（一次性）
-    const _inherit = Reincarnate.consume();
-    if (_inherit && _inherit.attrs) {
-      const _added = {};
-      for (const k of R.ATTR_KEYS) {
-        const v = Math.floor(Number(_inherit.attrs[k]) || 0);
-        if (v > 0) { attrs[k] = (Number(attrs[k]) || 0) + v; _added[k] = v; }
-      }
-      if (Object.keys(_added).length) this._inheritApplied = { ..._inherit, added: _added };
-    }
+    const opening = schoolStartPreview(cfg, school, {tutorial:opts.tutorial === true});
+    const {base:attrs, masterAttrGain:_masteryGain, flame:_inherit, added} = opening;
+    this.masteryLevel = opening.masteryLevel;
+    this._pendingFlame = _inherit;
+    if (_inherit && Object.keys(added).length) this._inheritApplied = {..._inherit, added};
 
     // 玩家自起之名：留空（或默认）则叙事维持第二人称「你」；截断到 12 字防误输入
     const playerName = (opts.name != null ? String(opts.name).trim().slice(0, 12) : '') || '';
@@ -942,7 +952,7 @@ export class Game {
     };
 
     const t0 = cfg.talentById.get(school.talent);
-    if (t0) this.grantTalent(t0, { silent: true });
+    if (t0) this.grantTalent(t0, { silent: true, opening: true });
     // 照我传灯：火种会把点灯文心本体及当时等级带回下一局，使传承能够继续延续。
     // 若配置已删除该文心，属性仍照常继承，只跳过无法重建的卡牌。
     const inheritedTalent = _inherit && cfg.talentById && cfg.talentById.get(_inherit.talentId);
@@ -966,6 +976,13 @@ export class Game {
       if (this.ui && this.ui.toast) this.ui.toast(`✦ 照我传灯·传承生效：${a.talentName} Lv${inheritedLevel}，${detail}`);
     }
     return this.s;
+  }
+
+  // 持久化成功后才兑现一次性消费。写入失败时允许在下一次存档重试。
+  confirmOpeningSave() {
+    if (this.s.tutorial || !this._pendingFlame) return;
+    Reincarnate.consume(this._pendingFlame);
+    this._pendingFlame = null;
   }
 
   /**
@@ -998,7 +1015,7 @@ export class Game {
         this.s.inspiration = R.clamp(this.s.inspiration + (Number(r.value) || 0), 0, this.s.inspirationMax);
       } else if (r.type === 'talent') {
         const t = this.cfg.talentById.get(r.talent);
-        if (t) this.grantTalent(t, { silent: true });
+        if (t) this.grantTalent(t, { silent: true, opening: true });
       } else if (r.type === 'inspirationMax') {
         const gain = Math.max(0, Number(r.value) || 0);
         if (gain > 0) this.addInspirationMax(gain, `名篇·${card.name}`);
@@ -1528,7 +1545,7 @@ export class Game {
       s.tutorialState.talentSeen = true;
     }
     this.ui.onState(s);
-    if (!opts.inherited && s.tutorialState && s.tutorialState.talentSeen) this.onForceSave?.();
+    if (!opts.inherited && !opts.opening && s.tutorialState && s.tutorialState.talentSeen) this.onForceSave?.();
     return true;
   }
 
@@ -1599,7 +1616,7 @@ export class Game {
     }
 
     s.talentLevels[id] = newLevel;
-    Codex.recordTalentLevel(id, newLevel);   // 图鉴：记录历史最高等级（跨局保持）
+    if (!s.tutorial) Codex.recordTalentLevel(id, newLevel);   // 图鉴：记录历史最高等级（跨局保持）
     this.push(`文心「${t.name}」精进至 Lv${newLevel}`);
     this.ui.onState(s);
     // 升级效果与日志一并立即落盘，使「存档重载 / 继续上局」都能还原到升级后状态，
@@ -2240,7 +2257,7 @@ export class Game {
       const choice = card.choices.find(c => c && c.id === choiceId);
       if (choice) entry.choiceId = choice.id;
     }
-    Codex.recordSky(card.id); // 图鉴：记录本次邂逅的天象（跨局累计收集）
+    if (!this.s.tutorial) Codex.recordSky(card.id); // 图鉴：记录本次邂逅的天象（跨局累计收集）
     this.ui.onState(this.s);
   }
 
@@ -2653,7 +2670,7 @@ export class Game {
     // 图鉴：记录本次邂逅的对手（发现进度持久化；具名 NPC 用稳定 id，无稳定 id 回退档位 id）
     if (npc && npc.name) {
       const fid = (npc.mech && npc.id) ? npc.id : (npc.id || npc.name);
-      Codex.recordFoe(fid, npc.name);
+      if (!this.s.tutorial) Codex.recordFoe(fid, npc.name);
     }
 
     // —— NPC 三机制：锁定本场意图（E0：锁定后不得暗改）——
@@ -4226,6 +4243,7 @@ export class Game {
 
   /** 殿试结算：若持有「照我传灯」且剩余灵感达标，点亮下一局传承火种 */
   _maybePendReincarnate() {
+    if (this.s.tutorial) return;
     const t = [...(this.s.passive || []), ...(this.s.active || [])]
       .find(x => x.effect && x.effect.type === 'reincarnate');
     if (!t) return;
@@ -4335,7 +4353,7 @@ export class Game {
     const talentLevels = Object.entries(after.talentLevels || {})
       .map(([id, level]) => ({ id, before: Number((before.talentLevels || {})[id]) || 1, after: Number(level) || 1 }))
       .filter(item => item.after > item.before);
-    const flame = Reincarnate.peek();
+    const flame = this.s.tutorial ? null : Reincarnate.peek();
     return {
       mastery: summary.mastery || null,
       newUnlocks: (summary.newUnlocks || []).map(card => card.id),

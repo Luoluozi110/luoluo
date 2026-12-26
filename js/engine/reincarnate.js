@@ -44,6 +44,7 @@ export const Reincarnate = {
   },
   pend(game, talentId) {
     const s = game.s;
+    if (s.tutorial) return false;
     const t = (s.passive || []).find(x => x.id === talentId) || (s.active || []).find(x => x.id === talentId);
     if (!t || !t.effect || t.effect.type !== 'reincarnate') return false;
     const threshold = Number(t.effect.inspThreshold) || 0;
@@ -60,9 +61,11 @@ export const Reincarnate = {
     this._write({ numericVersion: NUMERIC_VERSION, talentId, talentName: t.name || talentId, talentLevel, ratio, attrs, ts: typeof Date !== 'undefined' ? Date.now() : 0 });
     return true;
   },
-  consume() {
+  consume(expected) {
     const obj = this._read();
     if (!obj || !obj.attrs) return null;
+    // 另一局可能已在两次保存之间留下新的火种。
+    if (expected && JSON.stringify(expected) !== JSON.stringify(obj)) return null;
     this._write(null);
     return obj;
   },

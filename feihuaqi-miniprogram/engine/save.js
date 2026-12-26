@@ -25,12 +25,12 @@ export const RUN_SAVE_VERSION = 11;  // v10：数值 v2（属性/灵感/心得�
 export const SAVE_WARN_BYTES = 3 * 1024 * 1024;              // 体积预警阈值 3MB
 
 /** 新局写入前，原样保留旧局到独立续玩槽，避免新旧规则争用同一存档。 */
-export function archiveLegacyRunSlots() {
+export function archiveLegacyRunSlots({ tutorial = false } = {}) {
   for (const name of ['localStorage', 'sessionStorage']) {
     let storage;
     try { storage = globalThis[name]; } catch (_) { continue; }
     if (!storage) continue;
-    for (const key of [RUN_SAVE_KEY, RUN_SAVE_MANUAL_KEY, RUN_SAVE_TUTORIAL_KEY]) {
+    for (const key of tutorial ? [RUN_SAVE_TUTORIAL_KEY] : [RUN_SAVE_KEY, RUN_SAVE_MANUAL_KEY, RUN_SAVE_TUTORIAL_KEY]) {
       const raw = storage.getItem(key);
       if (!raw) continue;
       let obj;
@@ -599,7 +599,7 @@ export function deserializeRun(rawObj, cfg) {
  *   tooBig: 体积超过 SAVE_WARN_BYTES 时 true（仍尝试写入）
  */
 export function saveRun(game, slot = RUN_SAVE_KEY, { tutorial = false } = {}) {
-  if (tutorial) slot = RUN_SAVE_TUTORIAL_KEY;
+  if (tutorial || game?.s?.tutorial) slot = RUN_SAVE_TUTORIAL_KEY;
   const obj = serializeRun(game);
   if (!obj) return { ok: false, where: null, bytes: 0, tooBig: false };
   let text;
@@ -609,7 +609,14 @@ export function saveRun(game, slot = RUN_SAVE_KEY, { tutorial = false } = {}) {
   const tooBig = bytes > SAVE_WARN_BYTES;
 
   if (hasLS()) {
-    try { localStorage.setItem(slot, text); return { ok: true, where: 'local', bytes, tooBig }; }
+    try {
+      localStorage.setItem(slot, text);
+      // 微信适配器等宿主可能吞掉超额写入异常。回读成功才可以清除上局的火种。
+      if (localStorage.getItem(slot) === text) {
+        if (slot === RUN_SAVE_KEY || slot === RUN_SAVE_MANUAL_KEY) game.confirmOpeningSave?.();
+        return { ok:true, where:'local', bytes, tooBig };
+      }
+    }
     catch (e) { /* 配额/隐私模式 → 走 session */ }
   }
   if (hasSS()) {

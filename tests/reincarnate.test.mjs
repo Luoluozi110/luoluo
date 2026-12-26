@@ -3,6 +3,13 @@
 // 校验：配置结构（传说/Lv6/逐级门槛递减·比例递增）；殿试结算点亮传承；
 //       下一局开局消费传承、继承 80%~100% 属性且一次性清除；灵感不足不点亮。
 import fs from 'fs';
+import { saveRun } from '../js/engine/save.js';
+const disk = new Map();
+globalThis.localStorage = {
+  getItem: k => disk.get(k) ?? null,
+  setItem: (k,v) => disk.set(k,String(v)),
+  removeItem: k => disk.delete(k)
+};
 import path from 'path';
 import { Game, Reincarnate } from '../js/engine/game.js';
 
@@ -49,7 +56,7 @@ ok(up && up.levels.length === 6, 'T034 升级：6 级逐级效果');
 const ths = up.levels.map(l => l.effect.inspThreshold);
 const ras = up.levels.map(l => l.effect.attrRatio);
 ok(JSON.stringify(ths) === JSON.stringify([40, 36, 32, 28, 24, 20]), '门槛随等级递减 40→20：' + ths.join(','));
-ok(JSON.stringify(ras) === JSON.stringify([0.8, 0.84, 0.88, 0.92, 0.96, 1.0]), '比例随等级递增 0.8→1.0：' + ras.join(','));
+ok(JSON.stringify(ras) === JSON.stringify([8000, 8400, 8800, 9200, 9600, 10000]), '存储基点随等级递增 8000→10000：' + ras.join(','));
 ok(up.levels[0].effect.inspThreshold === T034.effect.inspThreshold, 'Lv1 升级效果与 talents.json 基础一致（消除覆盖陷阱）');
 
 console.log('\n== 点亮：殿试结算且余灵达标 → 记录传承 ==');
@@ -63,7 +70,7 @@ g1.s.inspiration = 45; // ≥ 40 门槛
 g1._maybePendReincarnate();
 const pend1 = Reincarnate.peek();
 ok(pend1 && pend1.talentId === 'T034' && pend1.talentLevel === 1, '殿试结算点亮传承火种，并记录 T034 Lv1');
-ok(pend1 && pend1.attrs.shi === 40 && pend1.attrs.xue === 48, '继承属性 = floor(本局 × 0.8)：诗 50→40、学 60→48');
+ok(pend1 && pend1.attrs.shi === 40 && pend1.attrs.xue === 45, '继承前扣除博览的常驻 3 学力，取整后 57 × 0.8 → 45');
 ok(Math.round(pend1.ratio * 100) === 80, '记录比例 80%');
 
 console.log('\n== 消费：下一局开局继承并一次性清除 ==');
@@ -76,6 +83,7 @@ ok(g2.s.attrs.bi === cfg.attrs.initial.bi + 16, '开局继承：笔力 +16（本
 const carriedT034 = g2.s.passive.find(t => t.id === 'T034');
 ok(carriedT034 && g2.s.talentLevels.T034 === 1, '开局继承：照我传灯本体保留为 Lv1，可继续点灯');
 ok(g2.s.events.talents === 1, '传承文心不计为本局新掉落，避免污染奇遇统计');
+ok(saveRun(g2).where === 'local', '正式局已持久化');
 ok(Reincarnate.peek() === null, '传承消费后已清除（一次性）');
 // 再开一局（换 qishi）不应重复继承——shi 对任何流派均为非流派属性，保持纯初始即证无传承
 const g3 = new Game(cfg, makeUI(), rng);
@@ -108,7 +116,7 @@ g5.s.attrs = { shi: 50, ci: 40, lian: 30, bi: 20, xue: 60, si: 10 };
 g5.s.inspiration = 25; // ≥ 20 门槛
 g5._maybePendReincarnate();
 const pend5 = Reincarnate.peek();
-ok(pend5 && pend5.attrs.shi === 50 && pend5.attrs.xue === 60, 'Lv6 继承 100%：诗 50→50、学 60→60');
+ok(pend5 && pend5.attrs.shi === 50 && pend5.attrs.xue === 57, 'Lv6 净属性 100%：诗 50→50、学 60−3→57');
 ok(pend5 && pend5.talentLevel === 6, 'Lv6 火种记录照我传灯当前等级');
 const g6 = new Game(cfg, makeUI(), rng);
 g6.start(S_QISHI, { name: '己' });

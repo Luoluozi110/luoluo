@@ -4,7 +4,7 @@
  * 串起「选流派 → 装配名篇 → 对局 → 新解锁 → 结算」全流程。
  */
 import { loadConfig, configSource, applyProjectOverride, loadCloudUrl } from '../engine/config.js?v=20260904pairbonds1';
-import { Game, Reincarnate } from '../engine/game.js?v=20260903wenxinbonds2';
+import { Game, schoolStartPreview } from '../engine/game.js?v=20260903wenxinbonds2';
 import { BoardView } from './board.js?v=20260831firstrun1';
 import { Hud, radarSVG } from './hud.js?v=20260903wenxinbonds2';
 // 奇遇属性收益在 20260823eventattrs1 起于选择前完整展示；独立版本键避免旧模块缓存继续省略属性。
@@ -29,27 +29,6 @@ import { ContentTestUI } from './contentTest.js?v=20260831firstrun1';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const START_ATTR_KEYS = ['shi', 'ci', 'lian', 'bi', 'xue', 'si'];
-
-/** 选派页与 Game.start 共用同一套开局数值：基础、流派加成、造诣和待消费传灯都计入。 */
-function schoolStartPreview(school, store, flame = Reincarnate.peek()) {
-  const attrs = { ...(cfg.attrs && cfg.attrs.initial || {}) };
-  const mastery = (store.mastery && store.mastery[school.id]) || Album.masteryEntry(0);
-  const masteryLevel = Math.max(1, Number(mastery.level) || 1);
-  attrs[school.attr] = (Number(attrs[school.attr]) || 0)
-    + (Number(cfg.attrs.schoolBonus) || 0)
-    + (masteryLevel - 1) * Album.MASTERY_ATTR_PER_LEVEL;
-  for (const key of START_ATTR_KEYS) {
-    attrs[key] = (Number(attrs[key]) || 0) + (Number(flame && flame.attrs && flame.attrs[key]) || 0);
-  }
-  return { attrs, masteryLevel, flame };
-}
-
-function talentInheritedLevel(talent) {
-  if (!talent) return 1;
-  const up = cfg.talentUpgradeById && cfg.talentUpgradeById.get(talent.id);
-  const max = Math.max(1, Number(up && up.maxLevel) || 1);
-  return Math.min(max, Math.max(1, Number(Codex.getTalentLevel(talent.id)) || 1));
-}
 
 function masteryMechanicChange(school, fromLevel, toLevel) {
   if (!school || toLevel <= fromLevel) return '';
@@ -480,8 +459,8 @@ function buildSchoolScreen(opts = {}) {
   const cards = cfg.schools.map(sch => {
     const tal = (cfg.talents || []).find(t => t.id === sch.talent);
     const m = masteryOf(sch);
-    const preview = schoolStartPreview(sch, store);
-    const inheritedLevel = talentInheritedLevel(tal);
+    const preview = schoolStartPreview(cfg, sch, {store,tutorial});
+    const inheritedLevel = preview.level;
     const isMax = m.level >= Album.MASTERY_LEVELS;
     const next = isMax ? null : Album.MASTERY_THRESHOLDS[m.level];
     const prev = Album.MASTERY_THRESHOLDS[m.level - 1];
@@ -613,7 +592,7 @@ async function openNameScreen(schoolId, loadout, opts = {}) {
 }
 
 async function startGame(schoolId, loadout, playerName, opts = {}) {
-  try { archiveLegacyRunSlots(); }
+  try { archiveLegacyRunSlots({ tutorial: opts.tutorial === true }); }
   catch (_) { hud.toast('旧局备份空间不足，请先导出存档或释放浏览器存储后再开新局'); return; }
   const tutorial = opts.tutorial === true;
   await ensureGameUi();   // 保证棋盘/HUD 就绪，且基于已完成合并的云端配置构建
