@@ -3,6 +3,7 @@
  * 规则依据：全案 3.1–3.8。战斗与评分公式一律调用 rules.js。
  */
 import * as R from './rules.js';
+import { createBattleDice, diceProfile } from './battle-dice.js';
 import * as Album from './album.js';
 import * as Codex from './codex.js';
 import { Reincarnate, REINCARNATE_KEY } from './reincarnate.js';
@@ -2793,8 +2794,7 @@ export class Game {
         return `对举：${this.lastStyle && this.lastStyle !== 'lian' ? '与上一场换体，作品 +8%' : '换体时得势；失利更能止损'}`;
       },
       previewDiceScore(style, pips) {
-        const dicePct = Number((g.cfg.inspiration || {}).dicePct) || R.BATTLE_COEF.dicePct;
-        return R.styleDiceScore(style, pips, this.styleSystem, R.BATTLE_COEF.diceMult, 0, dicePct);
+        return diceProfile(g, this, style, pips).profile;
       },
       /**
        * 追加骰的独立作品乘区：基础规则与文心分别列项，既供 UI 预览，也让结算明细能说明增益来源。
@@ -2842,8 +2842,7 @@ export class Game {
             }
           }
         }
-        const a = g.ensureAbilityState();
-        if (extraIndex === 1 && a.manuscript.polish > 0) discount += Number(g.abilityConfig().manuscript?.polishDiscount) || 0;
+        if (extraIndex === 1 && s.abilityState?.manuscript?.polish > 0) discount += Number(g.abilityConfig().manuscript?.polishDiscount) || 0;
         return Math.max(1, base - discount);
       },
       /** 当前战斗内主动文心成本；布局谋篇已移至地图移动骰，不在论战中显示。 */
@@ -2908,6 +2907,7 @@ export class Game {
         return g.resolveBattle(session, style, manner, dice);
       }
     };
+    session.dice = createBattleDice(this, session);
     return session;
   }
 
@@ -2920,66 +2920,16 @@ export class Game {
     // 多枚灵感骰支持：先记录原骰组，再按文心次序做无交互变形。
     // 变形后的骰组统一供文体结构、骰组花样与战后资源读取，确保「点铁成金→梦笔生花」
     // 之类的组合真正形成规则联动，而不是各自加一条互不相干的百分比。
-    const rawDicePips = (Array.isArray(dice) ? dice.slice() : [Number(dice) || 1])
-      .map(v => Math.max(1, Math.min(6, Number(v) || 1)));
     const battleTalents = [...(session.passiveTalents || s.passive || []), ...(session.usedActive || [])];
-    const dicePips = rawDicePips.slice();
-    const diceTransformNotes = [];
-    for (const t of battleTalents) {
-      const ef = t.effect || {};
-      if (ef.type !== 'dice_transform') continue;
-      if (ef.mode === 'low_lift') {
-        const threshold = Math.max(1, Math.min(6, Number(ef.threshold) || 2));
-        const count = Math.max(1, Number(ef.count) || 1);
-        const lift = Math.max(1, Number(ef.value) || 1);
-        const targets = dicePips.map((pip, i) => ({ pip, i })).filter(x => x.pip <= threshold)
-          .sort((a, b) => a.pip - b.pip || a.i - b.i).slice(0, count);
-        for (const x of targets) {
-          const before = dicePips[x.i];
-          dicePips[x.i] = Math.min(6, before + lift);
-          diceTransformNotes.push(`文心·${t.name} ${before}→${dicePips[x.i]}`);
-        }
-      } else if (ef.mode === 'first_floor') {
-        const floor = Math.max(1, Math.min(6, Number(ef.floor) || 4));
-        if (dicePips[0] < floor) {
-          const before = dicePips[0];
-          dicePips[0] = floor;
-          diceTransformNotes.push(`文心·${t.name} 首骰 ${before}→${floor}`);
-        }
-      } else if (ef.mode === 'lowest_to') {
-        const maxPip = Math.max(1, Math.min(6, Number(ef.maxPip) || 3));
-        const target = Math.max(1, Math.min(6, Number(ef.target) || 6));
-        let index = 0;
-        for (let i = 1; i < dicePips.length; i++) if (dicePips[i] < dicePips[index]) index = i;
-        if (dicePips[index] <= maxPip && dicePips[index] < target) {
-          const before = dicePips[index];
-          dicePips[index] = target;
-          diceTransformNotes.push(`文心·${t.name} ${before}→${target}`);
-        }
-      } else if (ef.mode === 'polarize' && dicePips.length >= Math.max(2, Number(ef.minDice) || 2)) {
-        let low = 0, high = 0;
-        for (let i = 1; i < dicePips.length; i++) {
-          if (dicePips[i] < dicePips[low]) low = i;
-          if (dicePips[i] >= dicePips[high]) high = i;
-        }
-        if (low !== high) {
-          const beforeLow = dicePips[low], beforeHigh = dicePips[high];
-          dicePips[low] = 1; dicePips[high] = 6;
-          diceTransformNotes.push(`文心·${t.name} ${beforeLow}→1，${beforeHigh}→6`);
-        }
-      }
-    }
+    const { rawDicePips, dicePips, diceFixed, diceMult, dicePlus, profile } = diceProfile(this, session, style, dice);
     const totalPips = dicePips.reduce((a, b) => a + (Number(b) || 0), 0) || 1;
     const hasSix = dicePips.includes(6);
     const extraDice = dicePips.length > 1 ? dicePips.length - 1 : 0;   // 玩家本场追加的灵感骰数
 
     /* ---- 玩家侧修正 ---- */
     const pct = [], flat = [], talentTriggers = [];
-    let dicePlus = 0, diceMult = R.BATTLE_COEF.diceMult, diceFixed = null, critMult = 1;
+    let critMult = 1;
     const dicePct = Number((this.cfg.inspiration || {}).dicePct) || R.BATTLE_COEF.dicePct;
-    const schoolMech = this.schoolMechanics();
-    const schoolDicePlus = schoolMech.type === 'cizong_bi'
-      ? Math.min(Number(schoolMech.creativeDicePlus) || 0, Number(schoolMech.freeDiceCap) || 5) : 0;
     const extraDiceMods = extraDice > 0
       ? (typeof session.extraDiceModifiers === 'function'
         ? session.extraDiceModifiers(extraDice)
@@ -3032,7 +2982,6 @@ export class Game {
 
     for (const t of (session.passiveTalents || s.passive)) {
       const ef = t.effect || {};
-      if (ef.type === 'dice_plus') dicePlus += Number(ef.value) || 0;
       if (ef.type === 'crit' && this.rand() < (Number(ef.chance) || 0)) critMult = Math.max(critMult, Number(ef.mult) || 1);
       if (ef.type === 'palace_pct' && session.isPalace) {
         pct.push({ source: 'talent', label: `文心·${t.name}`, value: (Number(ef.value) || 0) + (Number(ef.scorePct) || 0) });
@@ -3055,7 +3004,6 @@ export class Game {
       if (ef.type === 'lucky_six' && hasSix) critMult = Math.max(critMult, Number(ef.mult) || 1);
       if (ef.type === 'lucky_six' && hasSix && ef.reward) talentTriggers.push({ id:t.id, name:t.name, pattern:'six', occurrence:1, reward:ef.reward });
       // —— 被动「创意文心」补接（设计 P0：此前仅在主动循环生效） ——
-      if (ef.type === 'dice_mult') diceMult = Number(ef.value) || R.BATTLE_COEF.diceMult;
       if (ef.type === 'copy_affinity') {
         session._copyAffinity = true;
         session._copyAffinityName = t.name;
@@ -3069,9 +3017,6 @@ export class Game {
     }
     for (const t of session.usedActive) {
       const ef = t.effect || {};
-      if (ef.type === 'fixed_dice') diceFixed = Number(ef.value) || 0;
-      if (ef.type === 'dice_mult') diceMult = Number(ef.value) || R.BATTLE_COEF.diceMult;
-      if (ef.type === 'dice_plus') dicePlus += Number(ef.value) || 0;
       if (ef.type === 'crit') { if (this.rand() < (Number(ef.chance) || 0)) critMult = Math.max(critMult, Number(ef.mult) || 1); }
       if (ef.type === 'copy_affinity') {
         session._copyAffinity = true;
@@ -3219,8 +3164,7 @@ export class Game {
         if (ef.reward && ((ef.type === 'style_pct' && (ef.style === style || ef.style === 'any')) || (ef.type === 'theme_pct' && ef.theme === session.theme))) {
           talentTriggers.push({ id: triggerId, name: label, occurrence: 1, reward: ef.reward, resourceGroup: ef.resourceGroup });
         }
-        if (ef.type === 'dice_plus') dicePlus += Number(ef.value) || 0;
-        else if (ef.type === 'crit' && this.rand() < (Number(ef.chance) || 0)) critMult = Math.max(critMult, Number(ef.mult) || 1);
+        if (ef.type === 'crit' && this.rand() < (Number(ef.chance) || 0)) critMult = Math.max(critMult, Number(ef.mult) || 1);
         else if (ef.type === 'syn_pct') pct.push({ source: 'synergy', stackGroup: ef.stackGroup, stackMode: ef.stackMode, label, value: Number(ef.value) || 0 });
         else if (ef.type === 'style_pct' && (ef.style === style || ef.style === 'any')) pct.push({ source: 'synergy', stackGroup: ef.stackGroup, stackMode: ef.stackMode, label, value: Number(ef.value) || 0 });
         else if (ef.type === 'theme_pct' && ef.theme === session.theme) pct.push({ source: 'synergy', stackGroup: ef.stackGroup, stackMode: ef.stackMode, label, value: Number(ef.value) || 0 });
@@ -3450,15 +3394,7 @@ export class Game {
       if (Number(mod.value) > 0) pct.push(mod);
     }
 
-    if (diceFixed == null) dicePlus += schoolDicePlus;
-    const selfDiceProfile = diceFixed == null
-      ? R.styleDiceScore(style, dicePips, styleSystem, diceMult, dicePlus, dicePct)
-      : null;
-    if (selfDiceProfile && diceTransformNotes.length) {
-      const transformNote = `；${diceTransformNotes.join('，')}`;
-      selfDiceProfile.detail += transformNote;
-      selfDiceProfile.pctDetail += transformNote;
-    }
+    const selfDiceProfile = diceFixed == null ? profile : null;
     const selfCalc = R.battleScore({
       attrs: session.playerAttrs, style, dice: totalPips, dicePlus: selfDiceProfile ? 0 : dicePlus,
       diceMult, diceFixed,

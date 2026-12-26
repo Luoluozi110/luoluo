@@ -10,7 +10,8 @@
 //
 // 这份适配器同时被小程序页面和 Node 自检复用，因此不能引用 wx。
 
-import { ATTR_NAMES, CREATIVE_KEYS } from '../engine/rules.js';
+import { intentHint } from '../engine/mech-hints.js';
+import { ATTR_NAMES, STYLE_NAMES, CREATIVE_KEYS } from '../engine/rules.js';
 
 const DEFAULT_PASSIVE_MAX = 8;
 
@@ -86,9 +87,10 @@ function projectBattle(session) {
     npcName: (session.npc && (session.npc.fullName || session.npc.name)) || '对手',
     npcDesc: (session.npc && (session.npc.desc || session.npc.title)) || '',
     inspiration: Number(session.inspiration) || 0,
+    hints: intentHint(session.npc,session.intentLocked,{ styleNames: STYLE_NAMES, mannerNames }),
     styles: CREATIVE_KEYS.map((key) => ({
       key,
-      name: ATTR_NAMES[key] || key,
+      name: STYLE_NAMES[key] || key,
       score: Math.round(Number(session.styleScore ? session.styleScore(key) : 0) || 0),
       usable: session.canUseStyle ? session.canUseStyle(key) : true,
       hint: (session.styleHint && session.styleHint(key)) || '',
@@ -100,7 +102,8 @@ function projectBattle(session) {
       stars: (session.starsOf && session.starsOf(key)) || 0,
     })),
     // 主动文心：本场可消费的一次性能力
-    actives: (session.activeTalents || []).map((t, i) => ({
+    actives: (session.activeTalents || []).filter(t => t.effect?.mode !== "polarize").map((t, i) => ({
+      cost: session.activeCost(t.id),
       index: i,
       id: t.id,
       name: t.name,
@@ -401,14 +404,11 @@ export function createUiAdapter(options = {}) {
     /* ---------- 战斗：交给页面驱动六步对决 ---------- */
     async runBattle(session) {
       // 页面接管后自己在里面走完 选文体 → 选风格 → 掷骰 → 追加 → 收笔，
-      // 最后把 session.resolve(...) 的结果交回引擎。
-      return request('battle', projectBattle(session), session, () =>
-        session && typeof session.resolve === 'function'
-          ? session.resolve(pickStrongestStyle(session), (session.manners || [])[0] || 'wanyue', [
-              1 + Math.floor(Math.random() * 6),
-            ])
-          : null
-      );
+      return request('battle', projectBattle(session), session, () => {
+        const d = session.dice;
+        const start = d.begin(pickStrongestStyle(session), session.manners[0]);
+        return d.finish(d.first(start.revision).revision);
+      });
     },
 
     /* ---------- 结算 ---------- */

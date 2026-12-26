@@ -1994,3 +1994,11 @@ button.album-card:hover { transform: translateY(-4px); box-shadow: 0 10px 22px r
  #loadout-screen .album-grid, #album-screen .album-grid { grid-template-columns:1fr; }
  .lo-head .subtitle { font-size:14px; line-height:1.6; }
 }
+.bt-review { width:min(920px, 96%); color:#f5e8cf; line-height:1.7; font-size:15px; }
+.bt-review summary { cursor:pointer; font-size:14px; padding:12px 2px; text-align:center; }
+.bt-review[open] { padding:0 16px 16px; background:rgba(35,28,22,.82); border-radius:10px; }
+.bt-review h4 { color:#ffcf89; margin:10px 0 3px; }
+.bt-review p { margin:4px 0; }
+.bt-reason { text-shadow:none; }
+.bt-panel .dice-pips { display:flex; justify-content:center; align-items:center; gap:6px; flex-wrap:wrap; }
+.bt-panel .dice-pips b { font-size:16px; color:var(--zhu); }

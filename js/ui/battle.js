@@ -119,6 +119,7 @@ export class BattleStage {
     // 入门卷降噪梯度：首场只给一条节点提示，不弹六步长说明；二场保留推荐标签，三场起折叠。
     // 入门卷降噪梯度：首场只给一条节点提示，不弹六步长说明；二场保留推荐标签，三场起折叠。
     // 教学局（入门卷教学局）例外：tutorialRun=true 时首战也完整展示六步讲解，不折叠。
+    this.untimed = !!session.practice;
     const obCtx = session.onboardingContext;
     const obActive = !!obCtx;
     const obFirst = obActive && !session.tutorialRun && !obCtx.isGate && (Number(obCtx.battleCount) || 0) === 0;
@@ -151,7 +152,7 @@ export class BattleStage {
           `<div class="jt-card"><span class="jt-tag">${esc(h.tag)}</span>
              <span class="jt-title">${esc(h.title)}</span>
              <span class="jt-body">${esc(h.body)}</span></div>`).join('');
-        panel.insertAdjacentHTML('beforeend', `<div class="ph" style="margin-top:8px">硏 判 <span style="font-size:11px;color:var(--mo-3)">交手可明彼之长短</span></div>
+        panel.insertAdjacentHTML('beforeend', `<div class="ph" style="margin-top:8px">研 判 <span style="font-size:12px;color:var(--mo-3)">先看破绽条件，再决定文体、文风与用骰</span></div>
           <div class="jt-row">${card}</div>`);
       }
     }
@@ -200,12 +201,11 @@ export class BattleStage {
       `文体：${STYLE_NAMES[style]}　风格：${session.mannerNames[manner]}`;
 
     /* ⑤ 掷灵感骰 */
-    const dice = await this.rollDice(panel, session, style);
+    const out = await this.rollDice(panel, session, style, manner);
 
     /* ⑥ 算分对决（决策已毕，撤去倒计时） */
     const slot = el.querySelector('#btTimerSlot');
     if (slot) slot.innerHTML = '';
-    const out = session.resolve(style, manner, dice);
     panel.innerHTML = `<div class="ph">⑥ ${esc(step(5))}　<span style="font-size:12px;color:var(--mo-3)">
       ${session.tutorialFirstBattle ? '先看五项来源，再看最终作品得分　·　' : ''}
       对手以「${STYLE_NAMES[out.npcStyle]}·${esc(out.npcMannerName)}」应战，掷出 ${out.npcDice} 点</span></div>
@@ -227,6 +227,7 @@ export class BattleStage {
    */
   startTimer(panel, onTimeout, total) {
     const slot = this.el.querySelector('#btTimerSlot');
+    if (this.untimed) return () => {};
     const cd = createCountdown(total ?? this.seconds, onTimeout);
     if (slot) { slot.innerHTML = ''; slot.appendChild(cd.el); }
     return () => cd.stop();
@@ -245,7 +246,7 @@ export class BattleStage {
           ${hint ? `<div class="pv">${hint}</div>` : ''}
         </button>`;
       }).join('');
-      panel.innerHTML = `<div class="ph">③ ${esc(session._stepStyleLabel || '选文体')}　<span style="font-size:12px;color:var(--mo-3)">三体共通 ×7 ＋ 本体专精 ×3　·　限时 ${this.seconds} 秒</span></div>
+      panel.innerHTML = `<div class="ph">③ ${esc(session._stepStyleLabel || '选文体')}　<span style="font-size:12px;color:var(--mo-3)">三体共通 ×7 ＋ 本体专精 ×3　·　${this.untimed ? "练习不限时" : "限时 " + this.seconds + " 秒"}</span></div>
         <div style="font-size:12px;line-height:1.7;color:var(--mo-3);margin:4px 2px 7px">三体共通是诗力、词力、联力的平均功底；本体专精是你本场选择的文体属性。属性最高不一定永远是答案，还要看风潮、文风、对手和灵感。</div>
         <div class="pick-row">${cards}</div>${this.weaknessTip(session)}${this.activeRow(session)}${this.onboardingRecommendHTML(session, 'style')}`;
       this.bindActive(panel, session);
@@ -277,7 +278,7 @@ export class BattleStage {
           ${experimentTxt}${homeTxt}${momTxt}
         </button>`;
       }).join('');
-      panel.innerHTML = `<div class="ph">④ ${esc(session._stepMannerLabel || '选风格')}　<span style="font-size:12px;color:var(--mo-3)">限时 ${this.seconds} 秒</span></div>
+      panel.innerHTML = `<div class="ph">④ ${esc(session._stepMannerLabel || '选风格')}　<span style="font-size:12px;color:var(--mo-3)">${this.untimed ? "练习不限时" : "限时 " + this.seconds + " 秒"}</span></div>
         <div class="pick-row">${cards}</div>
         <div style="font-size:12px;color:var(--mo-3);margin:6px 2px 0">文风会影响题材相性、当朝风潮和连续取胜的气势连捷；「实验」的本场波动已锁定并标在按钮上。</div>
         ${this.weaknessTip(session)}
@@ -294,102 +295,76 @@ export class BattleStage {
     });
   }
 
-  rollDice(panel, session, style) {
+  rollDice(panel, session, style, manner) {
+    const dice = session.dice;
+    const start = dice.begin(style, manner);
+    if (!start) throw new Error('当前论战已结束或选择无效');
     return new Promise(resolve => {
-      let done = false;
-      let timerStop = null;
-      const dicePct = Number(this.cfg?.inspiration?.dicePct) || BATTLE_COEF.dicePct;
-      const pips = [];                                  // 已掷出的灵感骰点数（可叠加）
-      const hasFixed = () => session.usedActive.some(t => (t.effect || {}).type === 'fixed_dice');
-      const blocksExtra = () => session.usedActive.some(t => (t.effect || {}).type === 'dice_transform' && (t.effect || {}).mode === 'first_floor');
-      const stopTimer = () => { if (timerStop) { timerStop(); timerStop = null; } };
-      const armTimer = (onExpire) => { stopTimer(); timerStop = this.startTimer(panel, onExpire, this.seconds); };
-
-      const finish = () => { if (done) return; done = true; stopTimer(); resolve(pips); };
-
-      const doRoll = async (auto) => {
-        if (done || pips.length > 0) return;
-        const n = session.plannedDice != null
-          ? Math.max(1, Math.min(6, Number(session.plannedDice) || 6))
-          : 1 + Math.floor(Math.random() * 6);
-        pips.push(n);
-        play('dice', { value: n });
-        const planned = session.plannedDice != null;
-        session.plannedDice = null;
-        panel.innerHTML = `<div class="ph">⑤ ${esc(session._stepDiceLabel || '掷灵感骰')}${auto ? '　<span style="font-size:12px;color:var(--mo-3)">时限已到，代掷</span>' : ''}</div>
-          <div style="text-align:center"><div style="display:inline-block;font-size:62px;letter-spacing:.1em;color:var(--zhu)" class="pop-in">${'一二三四五六'[n - 1]}</div>
-          <div style="font-size:14px;color:var(--mo-3)">${planned ? '布局谋篇定策，' : ''}掷出 ${n} 点</div></div>`;
-        await sleep(760);
+      let done = false, lastExtra = 0, stop = () => {};
+      const arm = action => {
+        stop();
+        stop = this.startTimer(panel, action, this.seconds);
+      };
+      const finish = rev => {
         if (done) return;
-        renderExtra();
-        armTimer(() => finish());                       // 进入追加阶段：再给一整段时限，超时自动结算
+        const result = dice.finish(rev);
+        if (!result) return;
+        done = true;
+        stop();
+        resolve(result);
       };
-
-      const extraCap = this.cfg && this.cfg.inspiration ? (Number(this.cfg.inspiration.maxExtraDice) || 2) : 2;
-      const renderExtra = () => {
-        const total = pips.reduce((a, b) => a + b, 0);
-        const extraCount = Math.max(0, pips.length - 1);
-        const preview = typeof session.previewDiceScore === 'function' ? session.previewDiceScore(style, pips) : { score: 0, pct: total * dicePct };
-        const score = Number(preview.score) || 0;
-        const pctLabel = preview.pct != null
-          ? `临场加成 +${Math.round(Number(preview.pct) * 100)}%`
-          : `临场发挥 ${score} 分`;
-        const extraPct = typeof session.extraDicePct === 'function'
-          ? session.extraDicePct(extraCount)
-          : extraCount * (Number(this.cfg?.inspiration?.extraDicePct) || 0);
-        const extraCost = typeof session.extraDiceCost === 'function' ? session.extraDiceCost(style, pips.length, pips) : (Number(this.cfg?.inspiration?.extraDiceCost) || 5);
-        const canExtra = !hasFixed() && !blocksExtra() && session.inspiration >= extraCost && extraCount < extraCap;
-        const polarize = (session.activeTalents || []).find(t => (t.effect || {}).type === 'dice_transform' && (t.effect || {}).mode === 'polarize' && !session.usedActive.some(x => x.id === t.id));
-        const polarizeCost = polarize && typeof session.activeCost === 'function' ? session.activeCost(polarize.id) : (polarize && polarize.cost);
-        const canPolarize = polarize && pips.length >= Math.max(2, Number((polarize.effect || {}).minDice) || 2) && session.inspiration >= polarizeCost;
-        const pipHtml = pips.map(n => `<span class="dice-pip">${'①②③④⑤⑥'[n - 1]}</span>`).join('');
-        const extraHint = extraPct > 0 ? ` · 作品加成 +${Math.round(extraPct * 100)}%` : '';
-        panel.innerHTML = `<div class="ph">⑤ ${esc(session._stepDiceLabel || '掷灵感骰')}　<span class="dice-summary">已掷 ${pips.length} 枚 · 共 ${total} 点 → ${pctLabel}${extraHint}${hasFixed() ? '（固定灵感骰已用，追加无效）' : ''}</span></div>
-          <div class="dice-help">收笔：不再消耗，以当前骰子结算。追加：消耗灵感，点数随机。${session._extraDiceChainNote ? `<br><span style="color:var(--zhu)">${session._extraDiceChainNote}</span>` : ''}${preview.pctDetail ? `<br><span style="color:var(--zhu)">${preview.pctDetail}</span>` : ''}</div>
-          <div class="dice-pips">${pipHtml}</div>
+      const render = state => {
+        if (!state || done) return;
+        const { raw, pips, count, max, revision, polarize, cost, after, left } = state;
+        const changed = pips.some((n, i) => n !== raw[i]);
+        const summary = state.fixed == null ? `骰面 +${state.pct}%` : `固定发挥 ${state.fixed} 分`;
+        const extra = state.extraPct ? ` · 追加使作品 +${state.extraPct}%` : '';
+        const chain = state.history.find(h => h.rolls.length > 1);
+        const circles = pips.map(n => `<span class="dice-pip">${'①②③④⑤⑥'[n - 1]}</span>`).join('');
+        panel.innerHTML = `<div class="ph">⑤ ${esc(session._stepDiceLabel || '灵感骰')}　<span class="dice-summary">灵感 ${left} · 已追加 ${count}/${max}</span></div>
+          <div class="dice-pips" role="status">${circles}<b>${summary}${extra}</b></div>
+          <div class="dice-help">${changed ? '原骰 ' + raw.join('、') + ' · ' : ''}${esc(state.detail)}
+            ${chain ? ' · 文心连掷 ' + chain.rolls.join('、') + ' 点' : ''}</div>
           <div class="pick-row dice-actions">
-            ${canExtra
-              ? `<button class="pick" id="btExtra" data-sfx="none"><div class="pn">追加1骰</div><div class="pv">消耗 ${extraCost} 灵感 · 使用后剩余 ${session.inspiration - extraCost}</div></button>`
-              : `<button class="pick" disabled><div class="pn">${hasFixed() ? '固定骰不可追加' : blocksExtra() ? '本场禁止追加' : extraCount >= extraCap ? '已达追加上限' : `灵感不足（需 ${extraCost}）`}</div></button>`}
-            ${canPolarize ? `<button class="pick" id="btPolarize"><div class="pn">${esc(polarize.name)}</div><div class="pv">灵感 -${polarizeCost} · 化一最低骰与一最高骰</div></button>` : ''}
-            <button class="pick" id="btConfirm"><div class="pn">收笔结算</div><div class="pv">以当前 ${pips.length} 枚骰子完成作品</div></button>
-          </div>`;
-        if (canExtra) panel.querySelector('#btExtra').addEventListener('click', () => addExtra());
-        if (canPolarize) panel.querySelector('#btPolarize').addEventListener('click', () => { if (session.useActive(polarize.id)) { play('talent'); renderExtra(); } });
-        panel.querySelector('#btConfirm').addEventListener('click', () => finish());
+            <button class="pick" id="btConfirm"><div class="pn">收笔结算</div><div class="pv">不再花费 · 保留 ${left} 灵感</div></button>
+            <button class="pick" id="btExtra" data-sfx="none" ${state.canExtra ? '' : 'disabled'}><div class="pn">追加一骰</div>
+              <div class="pv">${state.canExtra ? `耗 ${cost} 灵感 · 余 ${after}` : esc(state.reason)}</div></button>
+            ${polarize ? `<button class="pick" id="btPolarize"><div class="pn">${esc(polarize.name)}</div><div class="pv">耗 ${polarize.cost} 灵感，最低与最高骰变为 1 和 6</div></button>` : ''}
+          </div>
+          <div class="dice-help">${state.canExtra ? esc(state.advice) + '。' : ''}${session.practice ? '练习不限时。' : '倒计时结束会自动收笔。'}</div>
+          ${this.weaknessTip(session)}`;
+        panel.querySelector('#btConfirm').onclick = () => finish(revision);
+        panel.querySelector('#btExtra').onclick = event => {
+          if (done || event.detail > 1 || Date.now() - lastExtra < 320) return;
+          const next = dice.append(revision);
+          if (!next) return;
+          lastExtra = Date.now();
+          const last = next.history[next.history.length - 1];
+          if (last.cost) play('spend', { amount: last.cost });
+          last.rolls.forEach((value,i) => play('dice', {value, delay: (i + 1) * .09}));
+          render(next);
+        };
+        if (polarize) panel.querySelector('#btPolarize').onclick = () => {
+          const next = dice.polarize(revision);
+          if (next) { play('talent'); render(next); }
+        };
+        arm(() => finish(revision));
       };
-
-      const addExtra = () => {
-        const extraCost = typeof session.extraDiceCost === 'function' ? session.extraDiceCost(style, pips.length, pips) : (Number(this.cfg?.inspiration?.extraDiceCost) || 5);
-        if (done || session.inspiration < extraCost || hasFixed() || blocksExtra() || pips.length - 1 >= extraCap) return;
-        if (typeof session.spendExtraDice === 'function') session.spendExtraDice(extraCost);
-        else session.spendInspiration(extraCost, '追加灵感骰');
-        const n = 1 + Math.floor(Math.random() * 6);
-        pips.push(n);
-        play('spend', { amount: extraCost });
-        play('dice', { value: n, delay: 0.09 });
-        // 一气呵成的第二笔不再弹出一次交互：付出首枚续掷后直接自动落骰。
-        const chain = pips.length === 2 && pips.length - 1 < extraCap && typeof session.useExtraDiceChain === 'function'
-          ? session.useExtraDiceChain() : null;
-        if (chain) {
-          const chained = 1 + Math.floor(Math.random() * 6);
-          pips.push(chained);
-          session._extraDiceChainNote = `文心·${chain.name}续章：自动掷出 ${chained} 点`;
-          play('dice', { value: chained, delay: 0.18 });
-        }
-        renderExtra();
-        armTimer(() => finish());
+      const first = auto => {
+        const state = dice.first(start.revision);
+        if (!state) return;
+        stop();
+        play('dice', {value: state.raw[0]});
+        render(state);
+        if (auto) this.flash('时限已到，已代掷首骰');
       };
-
-      const firstCost = typeof session.extraDiceCost === 'function' ? session.extraDiceCost(style, 1, pips) : (Number(this.cfg?.inspiration?.extraDiceCost) || 5);
-      const extraPctPerDie = typeof session.extraDicePct === 'function'
-        ? session.extraDicePct(1)
-        : (Number(this.cfg?.inspiration?.extraDicePct) || 0);
-      panel.innerHTML = `<div class="ph">⑤ ${esc(session._stepDiceLabel || '掷灵感骰')}　<span style="font-size:12px;color:var(--mo-3)">先免费掷1枚；之后可选择收笔，或消耗灵感追加（最多 ${extraCap} 枚）　·　限时 ${this.seconds} 秒</span></div>
+      panel.innerHTML = `<div class="ph">⑤ ${esc(session._stepDiceLabel || '掷灵感骰')}　<span class="dice-summary">灵感 ${start.left} · 最多追加 ${start.max} 枚</span></div>
         <div class="pick-row"><button class="pick battle-roll" id="btRoll" data-sfx="none"><div class="pn">掷 骰</div>
-        <div class="pv">免费掷1枚 · 然后决定是否追加</div></button></div><details><summary>追加与算分规则</summary><p>首次追加消耗 ${firstCost} 灵感，增加 ${Math.round(extraPctPerDie * 100)}% 作品加成。普通骰每点提供 ${Math.round(dicePct * 100)}% 加成；文心效果另计。加成属于算分中的对应部分，不代表最终总分同比增加。</p></details>`;
-      panel.querySelector('#btRoll').addEventListener('click', () => doRoll(false));
-      armTimer(() => doRoll(true));
+        <div class="pv">首骰免费，掷出后再决定是否追加</div></button></div>
+        <div class="dice-help">骰面加成与追加带来的作品加成分开计算。收笔后不能改选。</div>
+        ${this.weaknessTip(session)}`;
+      panel.querySelector('#btRoll').onclick = () => first(false);
+      arm(() => first(true));
     });
   }
 
@@ -404,7 +379,7 @@ export class BattleStage {
       return `${choice}<button class="at-btn ${used ? 'used' : ''}" data-t="${t.id}" ${used || !afford ? 'disabled' : ''}
         title="${esc(talentEffectText(t))}">${esc(t.name)}<span class="cost">灵感 -${cost}${repeatable ? '（递增）' : ''}</span></button>`;
     }).join('');
-    return `<div class="active-talents"><span class="lb">主动文心</span>${btns}</div>`;
+    return `<div class="active-talents"><span class="lb">主动文心</span>${btns}</div><div class="dice-help">点击文心即发动并消耗灵感；请在选定文体或文风前使用。若要触发「不使用主动文心」类破绽，本场不要发动。</div>`;
   }
 
   bindActive(panel, session) {
@@ -435,7 +410,7 @@ export class BattleStage {
   weaknessTip(session) {
     const mech = session.npc && session.npc.mech;
     if (!mech || !mech.weakness) return '';
-    const tip = weaknessHint(mech, { styleNames: STYLE_NAMES, mannerNames: session.mannerNames || {} });
+    const tip = weaknessHint(mech, { styleNames: STYLE_NAMES, mannerNames: session.mannerNames || {}, intentLocked: session.intentLocked });
     if (!tip) return '';
     return `<div class="jt-tip" style="margin:4px 2px 0"><span class="jt-tag">机</span>${esc(tip)}</div>`;
   }
@@ -534,8 +509,20 @@ export class BattleStage {
 
     const d = document.createElement('div');
     d.className = 'bt-result ' + out.result;
-    d.innerHTML = `${txt}<div style="font-size:15px;letter-spacing:.1em;margin-top:6px;color:#e9dcc0">${sub}</div>`;
+    const receipt = out.receipt;
+    const why = receipt?.explanation || sub;
+    d.innerHTML = `${txt}<div class="bt-reason" style="font-size:16px;letter-spacing:.04em;line-height:1.6;margin-top:6px;color:#fff1d3">${esc(why)}</div>`;
     this.el.appendChild(d);
+    if (receipt) {
+      const review = document.createElement('details');
+      review.className = 'bt-review';
+      const costs = receipt.actives.reduce((total,t) => total + t.cost, 0);
+      review.innerHTML = `<summary>算分明细 · 追加耗 ${receipt.spent} · 文心耗 ${costs} · 收笔余 ${receipt.left}</summary>
+        <p>${esc(sub)}</p>
+        <p>原骰 ${receipt.raw.join('、')}　计分骰 ${receipt.pips.join('、')}　${receipt.fixed != null ? '固定发挥 ' + receipt.fixed + ' 分' : '骰面 +' + receipt.pct + '% · 追加使作品 +' + receipt.extraPct + '%'}</p>
+        ${[out.selfCalc,out.oppCalc].map((calc, i) => `<h4>${i ? '对手' : '我方'} · ${calc.total} 分</h4>${calc.items.map(item => `<div>${esc(item.label)} ${item.value} 分 · ${esc(item.detail)}</div>`).join('')}`).join('')}`;
+      this.el.appendChild(review);
+    }
 
     // 殿试场间评语（阶段 B）：机制主考官王侍郎每场后据战况出语，层数越高越显「察变」
     const palaceR = this.palaceVerdict(out, session);

@@ -133,11 +133,18 @@ test('页面操作能真实走完一局，关闭结算不会再生成自动档',
       seen.add(dlg.key);
       switch(dlg.key){
         case 'battle':
-          host.battleNext();
+          host.battleNext(input({}));
           host.pickStyle(input({key:'shi'}));
           host.pickManner(input({key:v.manners[0].key}));
-          host.rollDice(input({}));
-          host.finishBattle(input({}));
+          host.rollDice(input({request:-1,rev:0}));
+          assert.equal(host.data.dialog.dice.raw.length,0);
+          host.rollDice(input({rev:0}));
+          host.rollDice(input({rev:0}));
+          assert.equal(host.data.dialog.dice.raw.length,1);
+          assert.ok(host.data.dialog.dice.pct>0);
+          host.finishBattle(input({rev:1}));
+          assert.equal(host.data.dialog.step,'result');
+          host.finishBattle(input({rev:1}));
           next(host);
           break;
         case 'scenic': host.pickScenicAction(input({action:'leave'}));break;
@@ -156,5 +163,38 @@ test('页面操作能真实走完一局，关闭结算不会再生成自动档',
   assert(seen.has('quizResult') && seen.has('battle') && seen.has('event'));
   assert.equal(submitted,1);
   assert.equal(resumeGame().ok,false);
+  host.onUnload();
+});
+
+test('小程序首骰和追加按版本提交，战后可查阅本场计分',async()=>{
+  const host=openPage();
+  const g=host.game;
+  g.s.inspiration=12;
+  const session=g.createSession({npc:g.cfg.npcs[0].npcs[0]});
+  const rolls=[5,1,3];
+  g.d6=()=>rolls.shift();
+  const wait=g.ui.runBattle(session);
+  const input=dataset=>({currentTarget:{dataset:{request:host.data.dialog.requestId,...dataset}}});
+  host.battleNext(input({}));
+  host.pickStyle(input({key:'ci'}));
+  host.pickManner(input({key:session.manners[0]}));
+  host.rollDice(input({rev:0}));
+  const first=host.data.dialog.dice;
+  assert.equal(first.pct,28);
+  assert.equal(first.after,8);
+  host.extraDice(input({rev:1}));
+  host.extraDice(input({rev:1}));
+  assert.equal(host.data.dialog.dice.left,first.after);
+  assert.equal(host.data.dialog.dice.revision,2);
+  assert.equal(host.data.dialog.dice.pct,32);
+  host.finishBattle(input({rev:1}));
+  assert.equal(host.data.dialog.step,'dice');
+  host.finishBattle(input({rev:2}));
+  host.toggleBattleDetails(input({}));
+  assert.ok(host.data.dialog.showDetails);
+  assert.ok(host.data.dialog.result.lines.length>=4);
+  assert.equal(rolls.length,0);
+  next(host);
+  assert.equal((await wait).receipt.spent,4);
   host.onUnload();
 });

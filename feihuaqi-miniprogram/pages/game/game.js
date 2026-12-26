@@ -161,9 +161,7 @@ Page({
       view: evt.view,
       selected: -1,
       pickedLine: '',
-      pips: [],
-      diceScore: 0,
-      extraCost: 0,
+      dice: null,
       result: null,
     };
     this.setData({ dialog });
@@ -269,84 +267,79 @@ Page({
 
   /* ---------------- 战斗台 ---------------- */
 
-  battleNext() {
-    const step = this.data.dialog && this.data.dialog.step;
-    if (step === BATTLE_STEP.ENCOUNTER) {
-      this.setData({ 'dialog.step': BATTLE_STEP.STYLE });
-    }
+  isBattleStep(e, step) {
+    const d = this.data.dialog;
+    return this.matchesDialog(e) && e?.currentTarget?.dataset?.request != null &&
+      d.key === 'battle' && d.step === step && !!this.raw;
+  },
+
+  battleNext(e) {
+    if (this.isBattleStep(e, BATTLE_STEP.ENCOUNTER)) this.setData({ 'dialog.step': BATTLE_STEP.STYLE });
   },
 
   pickStyle(e) {
+    if (!this.isBattleStep(e, BATTLE_STEP.STYLE)) return;
     const key = e.currentTarget.dataset.key;
-    if (this.raw && typeof this.raw.canUseStyle === 'function' && !this.raw.canUseStyle(key)) {
-      wx.showToast({ title: '此体尚不可用', icon: 'none' });
-      return;
-    }
+    if (!this.data.dialog.view.styles.some(s => s.key === key && s.usable)) return;
     this.battleStyle = key;
-    this.setData({
-      'dialog.pickedStyle': key,
-      'dialog.step': BATTLE_STEP.MANNER,
-    });
+    this.setData({ 'dialog.pickedStyle': key, 'dialog.step': BATTLE_STEP.MANNER });
+  },
+
+  useBattleActive(e) {
+    if (!this.isBattleStep(e, BATTLE_STEP.STYLE) && !this.isBattleStep(e, BATTLE_STEP.MANNER)) return;
+    const id = e.currentTarget.dataset.id;
+    const list = this.data.dialog.view.actives;
+    if (list.some(t => t.id === id) && this.raw.useActive(id)) {
+      this.setData({
+        'dialog.view.inspiration': this.raw.inspiration,
+        'dialog.view.actives': list.filter(t => t.id !== id)
+      });
+    }
   },
 
   pickManner(e) {
-    this.battleManner = e.currentTarget.dataset.key;
-    this.setData({
-      'dialog.pickedManner': this.battleManner,
-      'dialog.step': BATTLE_STEP.DICE,
-    });
+    if (!this.isBattleStep(e, BATTLE_STEP.MANNER)) return;
+    const manner = e.currentTarget.dataset.key;
+    const dice = this.raw.dice.begin(this.battleStyle, manner);
+    if (!dice) return;
+    this.lastExtra = 0;
+    this.setData({ 'dialog.pickedManner': manner, 'dialog.step': BATTLE_STEP.DICE, 'dialog.dice': dice });
   },
 
-  rollDice() {
-    const pip = 1 + Math.floor(Math.random() * 6);
-    const pips = (this.data.dialog.pips || []).concat([pip]);
-    this.setData({ 'dialog.pips': pips });
-    this.refreshDicePreview(pips);
+  applyDice(e, command) {
+    if (!this.isBattleStep(e, BATTLE_STEP.DICE)) return;
+    const rev = Number(e.currentTarget.dataset.rev);
+    if (command === 'append' && Date.now() - this.lastExtra < 320) return;
+    const dice = this.raw.dice[command](rev);
+    if (!dice) return;
+    if (command === 'append') this.lastExtra = Date.now();
+    this.setData({ 'dialog.dice': dice });
   },
 
-  // 追加灵感骰：先扣灵感，成功才掷
-  extraDice() {
-    const session = this.raw;
-    const pips = this.data.dialog.pips || [];
-    if (!session || !pips.length) return;
-    const cost = Number(session.extraDiceCost(this.battleStyle, pips.length, pips)) || 0;
-    if (typeof session.spendExtraDice !== 'function' || !session.spendExtraDice(cost)) {
-      wx.showToast({ title: '灵感不足', icon: 'none' });
-      return;
-    }
-    const pip = 1 + Math.floor(Math.random() * 6);
-    const next = pips.concat([pip]);
-    this.setData({ 'dialog.pips': next });
-    this.refreshDicePreview(next);
-  },
+  rollDice(e) { this.applyDice(e, 'first'); },
+  extraDice(e) { this.applyDice(e, 'append'); },
+  polarizeDice(e) { this.applyDice(e, 'polarize'); },
 
-  refreshDicePreview(pips) {
-    const session = this.raw;
-    if (!session || !pips.length) return;
-    const score = session.previewDiceScore
-      ? Math.round(Number(session.previewDiceScore(this.battleStyle, pips)) || 0)
-      : 0;
-    const cost = Number(session.extraDiceCost(this.battleStyle, pips.length, pips)) || 0;
-    this.setData({ 'dialog.diceScore': score, 'dialog.extraCost': cost });
-  },
-
-  finishBattle() {
-    const pips = this.data.dialog.pips || [];
-    if (!pips.length || !this.raw) {
-      wx.showToast({ title: '先掷灵感骰', icon: 'none' });
-      return;
-    }
-    const out = this.raw.resolve(this.battleStyle, this.battleManner, pips);
+  finishBattle(e) {
+    if (!this.isBattleStep(e, BATTLE_STEP.DICE)) return;
+    const out = this.raw.dice.finish(Number(e.currentTarget.dataset.rev));
+    if (!out) return;
     this.battleOut = out;
     this.setData({
       'dialog.step': BATTLE_STEP.RESULT,
       'dialog.result': {
-        result: out && out.result,
-        resultText: out && out.result === 'win' ? '胜' : out && out.result === 'lose' ? '负' : '平',
-        self: Math.round(Number(out && out.selfCalc && out.selfCalc.total) || 0),
-        opp: Math.round(Number(out && out.oppCalc && out.oppCalc.total) || 0),
+        result: out.result,
+        resultText: out.result === 'win' ? '胜' : out.result === 'lose' ? '负' : '平',
+        self: out.receipt.self, opp: out.receipt.opponent,
+        explanation: out.receipt.explanation,
+        spent: out.receipt.spent, left: out.receipt.left,
+        lines: out.selfCalc.items.map(item => item.label + ' ' + item.value + ' 分 · ' + item.detail)
       },
     });
+  },
+
+  toggleBattleDetails(e) {
+    if (this.isBattleStep(e, BATTLE_STEP.RESULT)) this.setData({ 'dialog.showDetails': !this.data.dialog.showDetails });
   },
 
   /* ---------------- 回合推进 ---------------- */
