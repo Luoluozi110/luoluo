@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { JSDOM, webRoot } from './fixtures/environment.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const editorRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = join(editorRoot, '..');
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('C:/Users/77522/.workbuddy/binaries/node/workspace/node_modules/jsdom');
-const runtime = JSON.parse(readFileSync(join(root, 'feihuaqi-playable/config/album.json'), 'utf8'));
+const runtime = JSON.parse(readFileSync(new URL('config/album.json',webRoot), 'utf8'));
 const legacy = runtime.map(card => ({
   id: card.id,
   name: card.name,

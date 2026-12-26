@@ -2,13 +2,11 @@
  * 端到端驱动「新增文心 → 勾选可升级 → 选品质 rare → 保存 → 导出 talent-upgrade.json」，
  * 捕获导出 JSON，并用游戏引擎 leveledTalent / upgradeTalent 的真实取值契约逐条校验。
  * 同时验证「导入 talent-upgrade.json 回填」的往返一致性。 */
-import { createRequire } from 'module';
+import { JSDOM } from './fixtures/environment.mjs';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('C:/Users/77522/.workbuddy/binaries/node/workspace/node_modules/jsdom');
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 let html = readFileSync(join(root, 'index.html'), 'utf8');

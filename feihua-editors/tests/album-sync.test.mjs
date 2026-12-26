@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { JSDOM, webRoot } from './fixtures/environment.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const editorRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = join(editorRoot, '..');
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('C:/Users/77522/.workbuddy/binaries/node/workspace/node_modules/jsdom');
 let html = readFileSync(join(editorRoot, 'index.html'), 'utf8');
 html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, src) => `<script>${readFileSync(join(editorRoot, src.split('?')[0]), 'utf8')}</script>`);
 const dom = new JSDOM(html, { url: 'https://editor.local/', runScripts: 'dangerously', pretendToBeVisual: true });
@@ -17,7 +15,7 @@ await new Promise(resolve => document.readyState !== 'loading' ? resolve() : doc
 const fire = (el, type) => el.dispatchEvent(new window.Event(type, { bubbles: true }));
 const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 
-const runtime = JSON.parse(readFileSync(join(root, 'feihuaqi-playable/config/album.json'), 'utf8'));
+const runtime = JSON.parse(readFileSync(new URL('config/album.json',webRoot), 'utf8'));
 const editor = window.ALBUM.exportRaw();
 assert.equal(JSON.stringify(editor), JSON.stringify(runtime), '编辑器默认种子应与运行时 album.json 完全一致');
 assert.equal(editor.length, 12);

@@ -1,12 +1,10 @@
 /* 验证 adventure.js 能从旧版 41/42 条缓存增补到 62 条官方奇遇，且保留用户编辑。
  * 跟随 editor-smoke.mjs 模式：载入真实 index.html，在 DOMContentLoaded 前注入旧 localStorage。 */
-import { createRequire } from 'module';
+import { JSDOM } from './fixtures/environment.mjs';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('C:/Users/77522/.workbuddy/binaries/node/workspace/node_modules/jsdom');
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 let html = readFileSync(join(root, 'index.html'), 'utf8');

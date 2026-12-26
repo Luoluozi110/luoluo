@@ -1,13 +1,11 @@
 /* 编辑器无头冒烟测试：真实载入 index.html + 全部脚本（jsdom），
  * 验证 11 个模块初始化、支线 NPC/相性/羁绊/地图编辑器的渲染与「编辑→保存→localStorage 持久化」链路。
  * 回归目标：affinity bind() 的 affBtnAdd 空引用曾导致 SYNERGY/BOARD 永不初始化。 */
-import { createRequire } from 'module';
+import { JSDOM } from './fixtures/environment.mjs';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('C:/Users/77522/.workbuddy/binaries/node/workspace/node_modules/jsdom');
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 let html = readFileSync(join(root, 'index.html'), 'utf8');
@@ -74,7 +72,8 @@ const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: t
 
 console.log('[1] 十一个模块全部初始化（_ready）');
 ok(!!window.FeihuaConfigContract && typeof window.FeihuaConfigContract.assertProject === 'function', '配置契约在编辑器初始化前已加载');
-ok(window.Common.contentVersion === 14, '编辑器工程版本注入为 14，发布对象不会回退为旧版本');
+const gameProject = JSON.parse(readFileSync(join(root,'..','feihua-content.json'),'utf8'));
+ok(Number.isSafeInteger(gameProject._version) && window.Common.contentVersion === gameProject._version, '编辑器工程版本与发布对象一致');
 for (const name of ['QB', 'ADV', 'TALENT', 'NPC', 'SIDEQUEST_NPC', 'AFFINITY', 'SYNERGY', 'BOARD', 'SKY', 'ALBUM', 'COPY']) {
   ok(window[name] && window[name]._ready === true, name + '._ready');
 }
@@ -479,7 +478,9 @@ console.log('[6.25] 支线 NPC：引路人编辑 → 保存 → state / localSto
     const seedRes = readFileSync(join(root, 'assets/js/seed-sidequests.js'), 'utf8')
       .replace(/^[\s\S]*?window\.GAME_SIDEQUEST_NPCS\s*=\s*/, '').replace(/;\s*window\.GAME_SIDEQUESTS[\s\S]*$/, '');
     window.SIDEQUEST_NPC.importData(JSON.parse(seedRes), true);
-    ok(window.SIDEQUEST_NPC.get().routes.jianghu.guides[0].name === '柳照影', '支线 NPC 测试改动恢复默认种子');
+    const expectedGuide = gameProject['sidequest-npcs'].routes.jianghu.guides[0];
+    ok(expectedGuide.name && expectedGuide.name !== '冒烟测试引路人' &&
+      window.SIDEQUEST_NPC.get().routes.jianghu.guides[0].name === expectedGuide.name, '支线 NPC 测试改动恢复默认种子');
   }
 }
 

@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
+import { JSDOM } from './fixtures/environment.mjs';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('C:/Users/77522/.workbuddy/binaries/node/workspace/node_modules/jsdom');
 const editorRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 let html = readFileSync(join(editorRoot, 'index.html'), 'utf8');
 html = html.replace(/<script src="([^"]+)"><\/script>/g, (tag, src) =>

@@ -792,6 +792,25 @@ async function fetchCloudText(s, rawUrl) {
     throw netError;
   }
 
+  // 发布回读只能比较同一个修订。Raw 超时后，API 和 CDN 也用提交号，避免核对到下一次发布。
+  async function verifyPublishedProject(settings, published, expectedProject) {
+    const revision = String(published.revision || "");
+    const pinned = revision && settings.mode !== "gist" ? { ...settings, branch: revision } : settings;
+    const fetched = await fetchCloudText(pinned, published.verifyUrl || published.url);
+    let remoteProject;
+    try { remoteProject = JSON.parse(fetched.text); }
+    catch (_) { throw new Error("回读文件不是合法 JSON，请核对发布目标。"); }
+    if (!remoteProject || remoteProject._type !== "feihua-content") throw new Error("回读内容不是有效工程文件。");
+    const diff = projectDiffKeys(expectedProject, remoteProject);
+    // 导入允许保留非编辑字段。发布快照需要逐块完全一致，包括单位、属性和新增配置。
+    const allFields = new Set([...Object.keys(expectedProject), ...Object.keys(remoteProject)]);
+    for (const key of allFields) {
+      if (!PROJECT_FIELDS.includes(key) && stableJson(expectedProject[key]) !== stableJson(remoteProject[key])) diff.push(key);
+    }
+    if (diff.length) throw new Error("回读不一致的模块有 " + diff.map(key => PROJECT_FIELD_LABELS[key] || key).join("、"));
+    return { remoteProject, channel: fetched.label };
+  }
+
   /* 云端同步：填充已存设置、检查本机 gh 桥接、发布、复制地址 */
   function wireCloudSync() {
     const $ = id => document.getElementById(id);
@@ -871,6 +890,7 @@ async function fetchCloudText(s, rawUrl) {
       // 先记住非敏感发布目标；Gist 新建成功后会再补回 GitHub 返回的稳定 ID。
       if (global.CloudSync) global.CloudSync.saveSettings("cloud", s);
       setMsg("发布中…");
+      let didPublish = false;
       publishButton.disabled = true;
       publishButton.setAttribute("aria-busy", "true");
       try {
@@ -887,26 +907,18 @@ async function fetchCloudText(s, rawUrl) {
           expectedProject._version = Number(remoteBefore._version) + 1;
         }
         const published = await global.CloudSync.publish(s, expectedProject);
+        didPublish = true;
         const url = published.url;
         // 回读校验同样走多通道；此处发布其实已经成功，网络不可达不应被误报成「发布失败」。
         let remoteProject = null;
         let verifyNote = "";
         try {
-          const fetched = await fetchCloudText(s, published.verifyUrl || url);
-          remoteProject = JSON.parse(fetched.text);
-          if (!remoteProject || remoteProject._type !== "feihua-content") throw new Error("回读内容不是有效工程文件");
-          if (fetched.label !== "GitHub Raw") verifyNote = `（回读经备用通道 ${fetched.label}）`;
+          const verified = await verifyPublishedProject(s, published, expectedProject);
+          remoteProject = verified.remoteProject;
+          if (verified.channel !== "GitHub Raw") verifyNote = "（回读经备用通道 " + verified.channel + "）";
         } catch (verifyError) {
-          // 真实 HTTP 错误（如回读 404）仍视为异常；仅网络层不可达才降级。
-          if (verifyError && verifyError.status) throw verifyError;
-          remoteProject = null;
+          if (!verifyError?.isNetworkError) throw verifyError;
           verifyNote = "（网络无法回读校验，请稍后用『从云端拉取』确认）";
-        }
-        if (remoteProject) {
-          const diff = projectDiffKeys(expectedProject, remoteProject);
-          if (diff.length) {
-            throw new Error("发布成功但回读有模块不一致：" + diff.map(key => PROJECT_FIELD_LABELS[key] || key).join("、"));
-          }
         }
         if (published.gistId) {
           s.gistId = published.gistId;
@@ -931,7 +943,7 @@ async function fetchCloudText(s, rawUrl) {
           : `发布成功${verifyNote}；工程指纹 ${s.fingerprint}${s.revision ? `，版本 ${s.revision.slice(0, 8)}` : ""}。`, false);
         toast("已发布到云端");
       } catch (err) {
-        setMsg("发布失败：" + err.message, true);
+        setMsg((didPublish ? "已发布，回读未通过。请先核对，避免重复发布。" : "发布失败。") + err.message, true);
       } finally {
         publishButton.disabled = false;
         publishButton.removeAttribute("aria-busy");
@@ -1443,7 +1455,7 @@ async function fetchCloudText(s, rawUrl) {
     store, load, esc, toast, openOverlay, closeOverlay,
     init, switchTab, setStatus, showManagement, buildProject, applyCloudProject, projectDiffKeys, projectFingerprint,
     // 供 cloud.js 的发布前读取复用同一套多通道回退，避免两处各写一份。
-    fetchCloudText,
+    fetchCloudText, verifyPublishedProject,
     classify, talentIds, talentById, nextSeqId,
     getWorkspaceHealth, reviewWorkspace, refreshWorkspaceUI, openCommandPalette,
     contentVersion: CONTENT_VERSION, localDataVersion, hasStaleStorage, markCurrentDataVersion,
