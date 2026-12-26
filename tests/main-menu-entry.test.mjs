@@ -46,7 +46,10 @@ assert.match(app, /data-restart[^]*?(endOnboardingTutorial|openMainMenu)/, '局�
 assert.match(app, /setCodexSilent\(tutorial\)/, '教学局开启图鉴静默，演练不计跨局图鉴');
 
 assert.match(app, /function openMainSettings\(\)/, '设置入口存在');
-assert.match(app, /setMuted\(!isMuted\(\)\)/, '设置可切换音效');
+const sound = fs.readFileSync(new URL('../js/ui/sound-settings.js', import.meta.url), 'utf8');
+assert.match(app, /bindSoundControls\(ov\)/, '设置绑定声音分控');
+assert.match(sound, /setMuted\(!isMuted\(\)\)/, '设置可切换总静音');
+assert.match(sound, /setVolume\(key,input.value\)/, '音量滑杆独立响应');
 assert.match(app, /setTier\(getTier\(\) === 'low' \? 'high' : 'low'\)/, '设置可切换画质');
 assert.match(app, /function openMainHelp\(\)/, '说明入口存在');
 assert.match(app, /data-school-back[^]*?openMainMenu\(\{ resync: false \}\)/,

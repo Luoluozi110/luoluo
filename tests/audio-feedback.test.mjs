@@ -64,6 +64,7 @@ class FakeAudioContext {
     node.stop = () => {};
     return node;
   }
+  decodeAudioData() { return Promise.resolve({ duration: 116.36 }); }
   createBiquadFilter() {
     this.created.filter++;
     const node = new Node();
@@ -135,11 +136,66 @@ roll.click();
 ok(context.created.oscillator === beforeRoll, '掷骰按钮不叠加通用点击声');
 
 console.log('[3] 自适应配乐复用同一总线');
+const themeRequests = [];
+global.fetch = async url => {
+  themeRequests.push(String(url));
+  return { ok: true, arrayBuffer: async () => new ArrayBuffer(16) };
+};
 const music = await import('../js/ui/music.js');
+
+ok(music.getMusicState().mode === 'adaptive', '默认沿用分层配乐');
 music.setScene('battle');
-music.setTension(0.8);
+music.setTension(.8);
 music.setStage(3);
+ok(music.getMusicState().adaptivePlaying && !music.getMusicState().themePlaying, '只有分层配乐在播放');
+const flush=()=>new Promise(r=>setTimeout(r,0));
+audio.setMuted(true);
+music.setMusicMode('theme');
+await flush();
+ok(!themeRequests.length, '静音不请求主题');
+let finishRequest;
+global.fetch = url => new Promise(resolve=>{
+  finishRequest=resolve;
+  themeRequests.push(String(url));
+});
+audio.setMuted(false);
+await flush();
+ok(themeRequests.length===1,'解除静音后启动一次请求');
+music.setMusicMode('adaptive');
+finishRequest({ok:true,arrayBuffer:async()=>new ArrayBuffer(8)});
+await flush();
+ok(!music.getMusicState().themePlaying && music.getMusicState().adaptivePlaying, '迟到的主题不得覆盖新模式');
+global.fetch = async url=>{
+  themeRequests.push(String(url));
+  return {ok:false,status:503};
+};
+music.setMusicMode('theme');
+await flush();
+for(const scene of ['reading','board','battle','final','palace'])music.setScene(scene);
+ok(music.getMusicState().failed && themeRequests.length===2, '失败不自动重试');
+global.fetch = async url=>{
+  themeRequests.push(String(url));
+  return {ok:true,arrayBuffer:async()=>new ArrayBuffer(8)};
+};
+music.retryMusic();
+music.retryMusic();
+music.setScene('battle');
+await flush();
+const musicState=music.getMusicState();
+ok(themeRequests.length===3 && themeRequests.every(url=>url.endsWith('assets/music/luomo-tinghua.mp3')), '主题加载失败可重新打开，只发一次重试');
+ok(musicState.playing && musicState.scene==='battle' && musicState.tension===.8 && musicState.stage===3,'主题循环进入论战，保留阶段和张力');
+audio.setVolume('music',35);
+audio.setVolume('sfx',0);
+ok(audio.play('finish')===false && music.getMusicState().playing,'只关音效不停止配乐');
+audio.setVolume('sfx',75);
+for (const cue of ['finish','counter','paper','brush','meet'])ok(audio.play(cue),cue+' 声效能播放');
+ok(Math.abs(audio.getMusicBus().gain.value-.35*audio.MUSIC_GAIN)<.0001,'压低配乐后回到用户音量');
+audio.setVolume('music',0);
+ok(!music.getMusicState().playing && audio.play('counter'),'只关音乐不停止音效');
+audio.setVolume('music',65);
+ok(music.getMusicState().playing && themeRequests.length===3,'音量恢复复用已解码的主题');
 music.stopMusic();
+ok(!music.getMusicState().playing && !music.getMusicState().loading,'停止清理播放状态');
 ok(FakeAudioContext.instances.length === 1, '配乐与音效复用同一个 AudioContext');
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

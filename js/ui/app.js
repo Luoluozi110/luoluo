@@ -20,8 +20,9 @@ import * as Album from '../engine/album.js?v=20260831firstrun1';
 import * as Codex from '../engine/codex.js?v=20260831firstrun1';
 import { setCodexSilent } from '../engine/codex.js?v=20260831firstrun1';
 // 音频模块统一使用同一 URL，确保静音、SFX 与配乐共享一个 AudioContext / Master 总线。
-import { initAudio, play, isMuted, setMuted } from './audio.js';
-import { setScene, setTension, setStage } from './music.js?v=20260831firstrun1';
+import { initAudio, play } from './audio.js';
+import { soundControls, bindSoundControls } from './sound-settings.js';
+import { setScene, setTension, setStage } from './music.js';
 import { archiveLegacyRunSlots, saveRun, loadRun, hasRun, clearRun, deserializeRun, loadBestRun, listRuns, RUN_SAVE_KEY, RUN_SAVE_MANUAL_KEY, RUN_SAVE_TUTORIAL_KEY, normalizeOnboardingState } from '../engine/save.js?v=20260902endscroll1';
 import { Leaderboard } from './leaderboard.js?v=20260831firstrun1';
 import { personalize } from './namefmt.js?v=20260831firstrun1';
@@ -391,26 +392,22 @@ async function invitePractice(owner) {
 
 function openMainSettings() {
   const render = () => {
-    const muted = isMuted();
     const quality = getTier();
     return `
       <div class="modal paper compact-modal main-menu-modal" role="dialog" aria-modal="true" aria-labelledby="mainSettingsTitle">
         <div class="mtitle"><h2 id="mainSettingsTitle">设 置</h2></div>
         <p data-config-status role="status">${esc(configSummary())}</p>
         <div class="menu-list">
-          <button class="btn btn-ink menu-item" data-setting-audio aria-pressed="${muted ? 'false' : 'true'}">音效：${muted ? '关闭' : '开启'}</button>
+          ${soundControls()}
           <button class="btn btn-ink menu-item" data-setting-quality>画质：${quality === 'low' ? '省电档' : '高画质'}</button>
-          <button class="btn btn-primary menu-item" data-setting-back>返回主菜单</button>
+          <button class="btn btn-primary menu-item" data-setting-back>${inRun ? '返回棋盘' : '返回主菜单'}</button>
         </div>
-        <p class="main-menu-modal-note">设置会保存在本机浏览器中；画质切换立即生效。</p>
+
       </div>`;
   };
   let ov = modals.open(render(), 'mainSettings');
   const bind = () => {
-    ov.querySelector('[data-setting-audio]')?.addEventListener('click', () => {
-      setMuted(!isMuted());
-      refresh();
-    });
+    bindSoundControls(ov);
     ov.querySelector('[data-setting-quality]')?.addEventListener('click', () => {
       setTier(getTier() === 'low' ? 'high' : 'low');
       board?.applyQuality?.();
@@ -710,6 +707,12 @@ async function startGame(schoolId, loadout, playerName, opts = {}) {
 }
 
 /* ---------------------------------------------------- ui 适配器 */
+async function readQuietly(show) {
+  setScene('reading');
+  try { return await show(); }
+  finally { setScene(inRun ? 'board' : 'idle'); }
+}
+
 function makeUi() {
   return {
     floatAttrs(out, anchor, reason) {
@@ -749,9 +752,9 @@ function makeUi() {
       resultText: personalize(echo.resultText, modals.playerName)
     }),
     highlightCell: c => board.highlight(c),
-    showQuiz: (q, opt) => modals.showQuiz(q, opt),
+    showQuiz: (q, opt) => readQuietly(() => modals.showQuiz(q, opt)),
     showQuizResult: (q, ans, ok) => modals.showQuizResult(q, ans, ok),
-    showEvent: ev => modals.showEvent(ev),
+    showEvent: ev => readQuietly(() => modals.showEvent(ev)),
     showBowenChoice: () => modals.showBowenChoice(),
     showSky: c => modals.showSky(c),
     showPrologue: () => modals.showPrologue(),
@@ -774,18 +777,23 @@ function makeUi() {
     showSideQuestJournal: journal => modals.showSideQuestJournal(journal),
     askSideQuestFinal: meta => modals.askSideQuestFinal(meta),
     runBattle: async sess => {
-      setScene('battle');     // 挥毫论战：切 combat 配乐
-      setTension(0.7);
-      const out = await battle.run(sess);
-      setScene('board');      // 战后回到对局配乐
-      setTension(0);
-      setStage(stageFromProgress(game.progress())); // 战后阶段可能已进阶，重新移调
-      return out;
+      setScene(sess.isHiddenFinal ? 'final' : sess.isPalace ? 'palace' : 'battle');
+      setTension(sess.isPalace ? .85 : .7);
+      play('meet');
+      try { return await battle.run(sess); }
+      finally {
+        setScene(inRun ? 'board' : 'idle');
+        setTension(0);
+        if (game) setStage(stageFromProgress(game.progress()));
+      }
     },
-    showPalaceIntro: (themes, names, inkSummary, questions, echoes, sideQuestFinal, chapterDraft) => modals.showPalaceIntro(themes, names, inkSummary, questions, echoes, sideQuestFinal, chapterDraft),
+    showPalaceIntro: (themes, names, inkSummary, questions, echoes, sideQuestFinal, chapterDraft) => {
+      setScene('palace');
+      return modals.showPalaceIntro(themes, names, inkSummary, questions, echoes, sideQuestFinal, chapterDraft);
+    },
     askHiddenFinal: meta => modals.askHiddenFinal(meta),
     showHiddenFinalRing: async () => {
-      setScene('board');
+      setScene('final');
       setTension(0.25);
       if (board.showHiddenFinalRing) await board.showHiddenFinalRing();
       setTension(0.55);
@@ -919,6 +927,7 @@ function showMenu() {
         <button class="btn btn-ink menu-item" data-leaderboard>☁ 云端排行榜</button>
         <button class="btn btn-ink menu-item" data-custom>载入自定义配置（高级）</button>
         <button class="btn btn-ink menu-item" data-restart>${tutorial ? '结束教学局' : '返回主菜单'}</button>
+        <button class="btn btn-ink menu-item" data-sound-settings>声音设置</button>
         <button class="btn btn-ink menu-item" data-quality>${getTier() === 'low' ? '切换高画质' : '切换省电档'}</button>
         <button class="btn btn-ink menu-item" data-close>关闭</button>
       </div>
@@ -964,6 +973,7 @@ function showMenu() {
       else list.appendChild(b);
     }
   }
+  ov.querySelector('[data-sound-settings]')?.addEventListener('click', () => { closeMenu(); openMainSettings(); });
   ov.querySelector('[data-quality]')?.addEventListener('click', () => {
     const next = getTier() === 'low' ? 'high' : 'low';
     setTier(next);

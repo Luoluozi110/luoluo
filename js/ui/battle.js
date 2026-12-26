@@ -244,9 +244,11 @@ export class BattleStage {
       this.skipReveal = true;
       this.endPause?.();
     };
+    await this.pause(410);
     await this.revealScores(out, session);
     await this.revealMech(out, session);
     await this.revealInsight(session);
+    if (countered) play('counter');
     const lines = [...panel.querySelectorAll('.mech-result')];
     phase('verdict');
     panel.innerHTML = `<div class="bt-duel"><span>我方 <b>${out.selfCalc.total}</b></span><span>对手 <b>${out.oppCalc.total}</b></span></div>`;
@@ -349,6 +351,7 @@ export class BattleStage {
         if (!result) return;
         done = true;
         stop();
+        play('finish');
         resolve(result);
       };
       const render = state => {
@@ -364,7 +367,7 @@ export class BattleStage {
           <div class="dice-help">${changed ? '原骰 ' + raw.join('、') + ' · ' : ''}${esc(state.detail)}
             ${chain ? ' · 文心连掷 ' + chain.rolls.join('、') + ' 点' : ''}</div>
           <div class="pick-row dice-actions">
-            <button class="pick" id="btConfirm"><div class="pn">收笔结算</div><div class="pv">不再花费 · 保留 ${left} 灵感</div></button>
+            <button class="pick" id="btConfirm" data-sfx="none"><div class="pn">收笔结算</div><div class="pv">不再花费 · 保留 ${left} 灵感</div></button>
             <button class="pick" id="btExtra" data-sfx="none" ${state.canExtra ? '' : 'disabled'}><div class="pn">追加一骰</div>
               <div class="pv">${state.canExtra ? `耗 ${cost} 灵感 · 余 ${after}` : esc(state.reason)}</div></button>
             ${polarize ? `<button class="pick" id="btPolarize"><div class="pn">${esc(polarize.name)}</div><div class="pv">耗 ${polarize.cost} 灵感，最低与最高骰变为 1 和 6</div></button>` : ''}
@@ -582,7 +585,7 @@ export class BattleStage {
       this.el.appendChild(p);
     }
 
-    play(out.result === 'win' ? 'win' : out.result === 'lose' ? 'lose' : 'choice');
+    if (!out.mech?.wea?.hit) play(out.result === 'win' ? 'win' : out.result === 'lose' ? 'lose' : 'choice');
     if (!this.skipReveal && out.result === 'win') goldBurst(this.el, 34);
 
     // 入门卷·师友点拨复盘卡：仅首败且本阶段尚未点拨时展示（资格由引擎预计算到 session._aidEligibleForLoss）。

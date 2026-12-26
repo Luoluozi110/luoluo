@@ -38,7 +38,54 @@ let duckCb = null;
 let clicksBound = false;
 let lifecycleBound = false;
 const unlockCbs = [];
+const muteCbs = [];
 const lastPlayedAt = new Map();
+
+// 音乐与音效总线各自记忆音量，临时静音不覆盖滑杆。
+const volumeKey = channel => 'fhq.audio.' + channel;
+const readVolume = channel => {
+  try {
+    const v=localStorage.getItem(volumeKey(channel));
+    if (v != null && v !== '' && Number.isFinite(Number(v))) return Math.max(0, Math.min(100, Number(v)));
+  } catch {}
+  return 100;
+};
+const levels = {music:readVolume('music'),sfx:readVolume('sfx')};
+const mixerListeners = new Set();
+export function getLevels() { return {...levels}; }
+export function onLevelsChange(listener) {
+  mixerListeners.add(listener);
+  return () => mixerListeners.delete(listener);
+}
+export function setVolume(channel, value) {
+  if (!Object.hasOwn(levels,channel) || !Number.isFinite(Number(value))) return;
+  const before=levels[channel];
+  const level=Math.max(0,Math.min(100,Math.round(Number(value))));
+  if (before===level) return;
+  levels[channel]=level;
+  try { localStorage.setItem(volumeKey(channel),String(level)); } catch {}
+  const bus=channel==='music' ? musicBus : sfxBus;
+  const base=channel==='music' ? MUSIC_GAIN : SFX_GAIN;
+  if (ctx && bus) {
+    bus.gain.cancelScheduledValues(ctx.currentTime);
+    bus.gain.setValueAtTime(bus.gain.value,ctx.currentTime);
+    bus.gain.linearRampToValueAtTime(base*level/100,ctx.currentTime+.025);
+  }
+  if(channel==='sfx' && !level) stopFeedback();
+  for (const listener of mixerListeners) listener(channel,level,before);
+}
+
+const voices = new Set();
+function watch(source) {
+  voices.add(source);
+  source.onended = () => voices.delete(source);
+}
+export function stopFeedback() {
+  for(const source of voices) {
+    try { source.stop(); source.disconnect?.(); } catch {}
+  }
+  voices.clear();
+}
 
 const COOLDOWN_MS = {
   click: 38,
@@ -84,11 +131,11 @@ function ac() {
     const mixTarget = limiter || master;
 
     sfxBus = ctx.createGain();
-    sfxBus.gain.value = SFX_GAIN;
+    sfxBus.gain.value = SFX_GAIN * levels.sfx / 100;
     sfxBus.connect(mixTarget);
 
     musicBus = ctx.createGain();
-    musicBus.gain.value = MUSIC_GAIN;
+    musicBus.gain.value = MUSIC_GAIN * levels.music / 100;
     musicBus.connect(mixTarget);
 
     master.connect(ctx.destination);
@@ -119,6 +166,11 @@ export function onFirstUnlock(cb) {
   else unlockCbs.push(cb);
 }
 
+/** 供配乐等长音源同步静音状态；回调失败不影响全局开关。 */
+export function onMuteChange(cb) {
+  if (typeof cb === 'function') muteCbs.push(cb);
+}
+
 export function attachUnlock() {
   const once = () => {
     unlock();
@@ -135,6 +187,7 @@ function attachLifecycle() {
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
     if (document.hidden) {
+      stopFeedback();
       if (ctx.state === 'running') ctx.suspend().catch(() => {});
     } else if (unlocked && !muted && ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
@@ -190,6 +243,7 @@ function tone(o) {
     node = filter;
   }
   connectSpatial(node, g, o.pan || 0);
+  watch(osc);
   osc.start(t0);
   osc.stop(t0 + dur + 0.05);
 }
@@ -220,6 +274,7 @@ function noise(o) {
 
   source.connect(filter);
   connectSpatial(filter, g, o.pan || 0);
+  watch(source);
   source.start(t0);
   source.stop(t0 + dur + 0.02);
 }
@@ -282,6 +337,30 @@ const SFX = {
     const pan = ((step % 3) - 1) * 0.08;
     noise({ dur: final ? 0.075 : 0.045, fc: final ? 760 : 1420, q: 2.2, gain: final ? 0.14 : 0.075, pan });
     pluck(STEP_SCALE[step], 0.006, final ? 0.14 : 0.085, final ? 0.22 : 0.13, pan);
+  },
+
+  // 收笔是近距离纸笔声。只有结算明确确认破招，才会敲响短磬。
+  finish() {
+    noise({dur:.17, fc:2350, q:.7, gain:.18, decay:.45, pan:-.13});
+    noise({t:.12, dur:.08, fc:1250, q:1.3, gain:.14, pan:.1});
+    tone({freq:185,to:109,t:.18,dur:.075,gain:.18});
+  },
+  counter() {
+    noise({dur:.06, fc:3200, q:2, gain:.11});
+    bell(P.gongHi,.008,.16,.49,.08);
+    tone({freq:662,to:660,t:.06,dur:.31,gain:.1});
+  },
+  paper() {
+    noise({dur:.31,fc:2260,q:.72,gain:.13,pan:-.08});
+    noise({t:.12,dur:.22,fc:1340,q:1,gain:.13,pan:.08});
+  },
+  brush() {
+    noise({dur:.23,fc:1260,q:.68,gain:.18,pan:.1});
+    noise({t:.24,dur:.09,fc:2030,q:1.8,gain:.11,pan:-.13});
+  },
+  meet() {
+    noise({dur:.075,fc:710,q:1.3,gain:.22});
+    tone({freq:350,to:250,dur:.15,type:'triangle',gain:.16});
   },
 
   right() {
@@ -356,7 +435,7 @@ SFX.unlock = details => SFX.talent(details);
  * 未解锁或系统不支持 WebAudio 时静默失败，绝不影响玩法。
  */
 export function play(name, details = {}) {
-  if (muted) return false;
+  if (muted || !levels.sfx || document.hidden) return false;
   const c = ac();
   if (!c) return false;
   if (c.state === 'suspended') {
@@ -378,7 +457,7 @@ export function play(name, details = {}) {
   return true;
 }
 
-const DUCK_SET = new Set(['dice', 'right', 'wrong', 'win', 'lose', 'sky', 'talent', 'unlock', 'stage']);
+const DUCK_SET = new Set(['dice', 'right', 'wrong', 'win', 'lose', 'sky', 'talent', 'unlock', 'stage', 'counter', 'finish']);
 
 /* -------------------------------------------------------- 静音与 UI */
 
@@ -387,11 +466,13 @@ export function isMuted() { return muted; }
 export function setMuted(v) {
   muted = !!v;
   writeMuted(muted);
+  if (muted) stopFeedback();
   if (master && ctx) {
     master.gain.cancelScheduledValues(ctx.currentTime);
     master.gain.setValueAtTime(muted ? 0 : MASTER_GAIN, ctx.currentTime);
     if (!muted && ctx.state === 'suspended' && !document.hidden) ctx.resume().catch(() => {});
   }
+  muteCbs.forEach(cb => { try { cb(muted); } catch (e) {} });
   paintToggle();
 }
 
@@ -413,7 +494,7 @@ function paintToggle() {
   if (!toggleEl) return;
   toggleEl.classList.toggle('muted', muted);
   toggleEl.innerHTML = muted ? ICON_OFF : ICON_ON;
-  toggleEl.title = muted ? '音效已关（点按开启）' : '音效已开（点按静音）';
+  toggleEl.title = muted ? '声音已关（点按开启）' : '声音已开（点按静音）';
   toggleEl.setAttribute('aria-label', toggleEl.title);
   toggleEl.setAttribute('aria-pressed', muted ? 'true' : 'false');
 }
@@ -439,7 +520,7 @@ export function bindGlobalClicks() {
     const target = e.target;
     if (!target || !target.closest) return;
     const el = target.closest('button, .school-card, .opt, .pick, .album-card, .replace-item, .at-btn');
-    if (!el || el.closest('.sound-toggle')) return;
+    if (!el || el.closest('.sound-toggle, #soundToggle') || el.matches('.school-card[aria-pressed=true]')) return;
     const explicit = el.dataset ? el.dataset.sfx : '';
     if (explicit === 'none') return;
     if (explicit) { play(explicit); return; }

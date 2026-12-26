@@ -2136,3 +2136,24 @@ button.album-card:hover { transform: translateY(-4px); box-shadow: 0 10px 22px r
 @media (prefers-reduced-motion:reduce) {
   #battleStage.on, #battleStage.on * { animation:none!important; transition:none!important; }
 }
+
+.sound-controls { display:grid; gap:5px; color:var(--mo-2); text-align:left; }
+.sound-controls label { display:flex; gap:12px; align-items:center; min-height:44px; font-size:15px; }
+.sound-controls input, .sound-controls select {
+  min-width:0; flex:1; height:44px; accent-color:#275b4b; font:inherit; color:var(--mo);
+}
+.sound-controls select { padding:6px; border:1px solid #9c845e; border-radius:6px; background:#fff7e7; }
+.sound-controls output { min-width:48px; text-align:right; font-variant-numeric:tabular-nums; }
+.sound-controls p { font-size:13px; line-height:1.5; color:var(--mo-2); margin:0 0 5px; }
+.sound-controls [hidden] { display:none!important; }
+.modal.compact-modal {
+  padding:clamp(14px,4vw,26px); border-radius:12px; border:2px solid #a68956;
+  background:#fbf3df; box-shadow:inset 0 0 0 4px #efe2c6,0 14px 34px #0005;
+}
+.modal.main-menu-modal { overflow-y:auto; scrollbar-gutter:auto; }
+.main-menu-modal .mtitle { justify-content:center; }
+.main-menu-modal [data-config-status] { font-size:13px; line-height:1.5; text-align:center; margin:5px 0 0; color:#64513d; }
+.main-menu-modal .menu-item { min-height:44px; padding:8px; border-radius:8px; }
+.main-menu-modal [data-setting-back] { background:#963f28; border-color:#753322; color:#fff5df; }
+.sound-controls [data-setting-audio] { background:#355a50; }
+.sound-controls [data-setting-audio][aria-pressed=false] { background:#615242; }

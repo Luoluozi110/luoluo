@@ -695,7 +695,6 @@ export class BoardView {
   async movePiece(state) {
     const id = this.cellIdOf(state);
     const fromCell = this.cellEls.get(this._pieceCellId);
-    play('move', { index: Number(state.routeIndex ?? state.pos) || 0 });
     if (this.setPiecePos(id)) this.motion.step(fromCell, this.piece.querySelector('.piece-body'));
     await sleep(150);
   }
@@ -711,7 +710,7 @@ export class BoardView {
     this.motion.reveal([...this.cellEls.values()], this.cellEls.get(this._pieceCellId));
     await sleep(360);
     for (const [index, cell] of cells.slice(1).entries()) {
-      play('move', { index, final: index === cells.length - 2 });
+      if (index === cells.length - 2) play('move', { index, final:true });
       const fromCell = this.cellEls.get(this._pieceCellId);
       if (this.setPiecePos(cell.id)) this.motion.step(fromCell, this.piece.querySelector('.piece-body'));
       await sleep(130);
@@ -719,6 +718,7 @@ export class BoardView {
   }
 
   highlight(cell) {
+    play('move', { index: Number(cell.routeIndex ?? cell.id) || 0, final:true });
     this.cellEls.forEach(e => e.classList.remove('active'));
     const id = this.cfg.board.layout === 'concentric_spiral'
       ? this.routeCellId(cell.routeIndex ?? cell.id)
