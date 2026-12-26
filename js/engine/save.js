@@ -49,7 +49,7 @@ const LOG_KEEP = 150;  // 截断后保留最近条数
 
 export const TUTORIAL_STEPS = [
   'schoolSeen', 'firstMoveSeen', 'hudSeen', 'firstBattleSeen',
-  'scoreSeen', 'talentSeen', 'abilitySeen', 'rulesVisited'
+  'scoreSeen', 'talentSeen', 'abilitySeen', 'rulesVisited', 'practiceOffered'
 ];
 
 export function normalizeTutorialState(raw) {

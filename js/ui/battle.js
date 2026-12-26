@@ -7,7 +7,6 @@ import { intentHint, weaknessHint, settleLines } from './mechHints.js?v=20260831
 import { SCHOLAR_PORTRAIT } from './svg.js';
 import { interpolateSideQuestCopy } from '../engine/sidequest-presentation.js';
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 export class BattleStage {
@@ -77,6 +76,20 @@ export class BattleStage {
 
   /** 驱动一场战斗；session 由 engine 提供。返回 resolve 结果 */
   async run(session) {
+    const audio = document.getElementById('soundToggle');
+    const origin = document.createComment('sound-toggle');
+    if (audio) audio.replaceWith(origin);
+    try {
+      return await this.duel(session,audio);
+    } finally {
+      if (audio) origin.replaceWith(audio);
+      this.el.classList.remove('on');
+      this.el.innerHTML = '';
+      delete this.el.dataset.phase;
+    }
+  }
+
+  async duel(session,audio) {
     const el = this.el;
     const copy = session.copy || {};
     const copyText = (key, fallback, values = {}) => interpolateSideQuestCopy(copy[key] || fallback, values);
@@ -114,60 +127,10 @@ export class BattleStage {
       </div>
       <div class="bt-panel" id="btPanel"><div class="ph">① ${esc(step(0))}</div></div>`;
 
+    if (audio) el.querySelector('.bt-banner').appendChild(audio);
     const panel = el.querySelector('#btPanel');
 
-    // 入门卷降噪梯度：首场只给一条节点提示，不弹六步长说明；二场保留推荐标签，三场起折叠。
-    // 入门卷降噪梯度：首场只给一条节点提示，不弹六步长说明；二场保留推荐标签，三场起折叠。
-    // 教学局（入门卷教学局）例外：tutorialRun=true 时首战也完整展示六步讲解，不折叠。
     this.untimed = !!session.practice;
-    const obCtx = session.onboardingContext;
-    const obActive = !!obCtx;
-    const obFirst = obActive && !session.tutorialRun && !obCtx.isGate && (Number(obCtx.battleCount) || 0) === 0;
-    const showGenericTutorial = session.tutorialFirstBattle && !obFirst;
-
-    /* 首次论战先讲清六步流程，随后才进入遭遇，避免教学被倒计时打断。 */
-    if (showGenericTutorial && session.tutorialFirstBattleText) {
-      panel.innerHTML = `<div class="ph">${esc(copy.kind || '论战六步')}</div><div style="font-size:14px;line-height:1.9;white-space:pre-line;color:var(--mo-2)">${esc(session.tutorialFirstBattleText)}</div>`;
-      const guideBtn = document.createElement('button');
-      guideBtn.className = 'pick meet-confirm';
-      guideBtn.textContent = copy.encounterButton || '开始第一场论战 →';
-      await new Promise(resolve => {
-        guideBtn.addEventListener('click', () => { guideBtn.disabled = true; resolve(); });
-        panel.appendChild(guideBtn);
-      });
-    }
-
-    /* ① 遭遇：介绍弹窗，等待玩家「开始对决」确认后再推进（不再自动快跳） */
-    const encounter = `「${session.npc.fullName || session.npc.name}」${session.npc.title || ''}拦路请教，愿以文会友。`;
-    panel.innerHTML = `<div class="ph">① ${esc(step(0))}</div>
-       <div style="font-size:17px;line-height:1.8">${esc(encounter)}${session.npc.style ? `<span style="color:var(--zhu)">（此人${esc(opponentFocus)}）</span>` : ''}</div>
-       ${obFirst ? `<div class="ob-node-hint">首场论战：按「遭遇→审题→选文体→选风格→掷骰→算分」逐节点推进；输赢都照常记录，先看懂规则。</div>` : ''}`;
-
-    /* ①½ 研判卡：机制 NPC 的意图行藏 + 长短可读提示（阶段 B），一并展示后统一确认 */
-    const mechCtx = { styleNames: STYLE_NAMES, mannerNames: session.mannerNames || {} };
-    if (session.npc && session.npc.mech) {
-      const hints = intentHint(session.npc, session.intentLocked, mechCtx);
-      if (hints.length) {
-        const card = hints.map(h =>
-          `<div class="jt-card"><span class="jt-tag">${esc(h.tag)}</span>
-             <span class="jt-title">${esc(h.title)}</span>
-             <span class="jt-body">${esc(h.body)}</span></div>`).join('');
-        panel.insertAdjacentHTML('beforeend', `<div class="ph" style="margin-top:8px">研 判 <span style="font-size:12px;color:var(--mo-3)">先看破绽条件，再决定文体、文风与用骰</span></div>
-          <div class="jt-row">${card}</div>`);
-      }
-    }
-    /* 介绍 + 研判卡全部展示后，挂「开始对决」确认按钮，点击才放行进入审题 */
-    await new Promise(resolve => {
-      const btn = document.createElement('button');
-      btn.className = 'pick meet-confirm';
-      btn.textContent = copy.encounterButton || '开始对决 →';
-      btn.addEventListener('click', () => { btn.disabled = true; resolve(); });
-      panel.appendChild(btn);
-    });
-
-    /* ② 审题 */
-    el.querySelector('#btTopic').textContent = session.topic;
-    el.querySelector('#btTheme').textContent = `${copy.themePrefix || '题材'} · ${session.themeName}`;
     const zg = session.zeitgeist;
     let info = '';
     if (zg) {
@@ -184,10 +147,62 @@ export class BattleStage {
       info += `<div style="margin-top:4px;font-size:13px;color:var(--jin)">文心羁绊 · ${syn.map(sy => esc(sy.name)).join('、')}</div>`;
     }
     const topicLead = copyText('topicLead', '题目「{topic}」，题材为「{theme}」。', { topic: session.topic, theme: session.themeName });
-    panel.innerHTML = `<div class="ph">② ${esc(step(1))}</div>
-      <div style="font-size:17px;line-height:1.8"><span style="color:var(--mo-3)">${esc(copy.topicPrefix || '')}${copy.topicPrefix ? ' · ' : ''}</span>${esc(topicLead)}</div>${info}`;
-    await sleep(950);
-
+    const first = session.tutorialFirstBattle && !session.practice;
+    const npc = session.npc;
+    const art = npc.id === 'zhou_xiaoman' && document.documentElement.dataset.quality !== 'low'
+      ? 'assets/portraits/zhou-xiaoman' : null;
+    const ctx = { styleNames: STYLE_NAMES, mannerNames: session.mannerNames || {}, intentLocked: session.intentLocked };
+    const publicHints = session._mechValid ? intentHint(npc,session.intentLocked,ctx) : [];
+    const disclosed = publicHints.find(h => h.tag === '行藏' || h.tag === '立意' || h.tag === '战策');
+    const weakness = publicHints.find(h => h.tag === '所短');
+    const sig = (npc.mech?.signature?.main || npc.mech?.signature);
+    const brief = document.createElement('section');
+    brief.className = 'bt-brief';
+    brief.innerHTML = `<div class="bt-brief-text">
+      <span class="bt-rank">${esc(npc.title || '拦路请教')}</span>
+      <strong>${esc(npc.fullName || npc.name)}</strong>
+      <div class="bt-intent">${esc(disclosed?.title || (npc.style ? opponentFocus : '静候你落笔'))}</div>
+      ${sig && session._mechValid ? `<span class="bt-signature">${esc(sig.name)}</span>` : ''}
+      <div class="bt-selected"></div>
+    </div><div class="bt-figure" aria-hidden="true">${SCHOLAR_PORTRAIT.opponent}</div>`;
+    el.insertBefore(brief, el.querySelector('.bt-arena'));
+    const figure = brief.querySelector('.bt-figure');
+    const portrait = state => {
+      if (!art) return;
+      const img = document.createElement('img');
+      img.alt = '';
+      img.width = img.height = 512;
+      img.onerror = () => { if (img.parentElement === figure) figure.innerHTML = SCHOLAR_PORTRAIT.opponent; };
+      img.src = art + '-' + state + '.webp';
+      figure.replaceChildren(img);
+    };
+    portrait('ready');
+    const phase = name => {
+      el.dataset.phase = name;
+      el.scrollTop = 0;
+    };
+    phase('meet');
+    el.querySelector('#btTopic').textContent = session.topic;
+    el.querySelector('#btTheme').textContent = `${copy.themePrefix || '题材'} · ${session.themeName}`;
+    const process = session.practice ? '练习不限时，不耗棋盘上的灵感。练习骰序固定，正式论战会随机掷骰。' :
+      '先看题目与对手，再选文体、文风。免费掷出首骰后，你可以收笔或花灵感追加。';
+    const lead = weakness?.body || `${npc.fullName || npc.name}拦路请教，愿以文会友。`;
+    const judgement = publicHints.filter(h => h !== weakness && h !== disclosed);
+    const attrs = `<div>我方　${this.attrsRow(session.playerAttrs)}</div><div>对手　${this.attrsRow(npc.attrs)}</div>`;
+    panel.innerHTML = `<div class="ph">① ${esc(step(0))}　② ${esc(step(1))}</div>
+      <div class="bt-advice">${esc(lead)}</div>
+      ${first || session.practice ? `<p class="bt-help">${esc(process)}</p>` : ''}
+      <details class="bt-info"><summary>查看双方属性与研判</summary>
+        ${judgement.map(h => `<p>${esc(h.title)} · ${esc(h.body)}</p>`).join('')}
+        <p>${esc(topicLead)}</p>${info}<div class="bt-stat">${attrs}</div>
+        ${session.tutorialFirstBattleText && first ? `<p>${esc(session.tutorialFirstBattleText)}</p>` : ''}
+      </details>
+      <button class="pick meet-confirm">${esc(copy.encounterButton || '选文体 →')}</button>`;
+    await new Promise(resolve => {
+      const button = panel.querySelector('button');
+      button.onclick = () => { button.disabled = true; resolve(); };
+    });
+    phase('style');
     /* ③ 选文体（联力 <8 禁选联） */
     session._stepStyleLabel = step(2);
     session._stepMannerLabel = step(3);
@@ -196,28 +211,48 @@ export class BattleStage {
     el.querySelector('#selfPick').textContent = `文体：${STYLE_NAMES[style]}`;
 
     /* ④ 选风格 */
+    phase('manner');
+    brief.querySelector('.bt-selected').textContent = '我方 · ' + STYLE_NAMES[style];
     const manner = await this.pickManner(panel, session);
     el.querySelector('#selfPick').textContent =
       `文体：${STYLE_NAMES[style]}　风格：${session.mannerNames[manner]}`;
 
     /* ⑤ 掷灵感骰 */
+    phase('dice');
+    brief.querySelector('.bt-selected').textContent += ' · ' + session.mannerNames[manner];
     const out = await this.rollDice(panel, session, style, manner);
 
     /* ⑥ 算分对决（决策已毕，撤去倒计时） */
     const slot = el.querySelector('#btTimerSlot');
     if (slot) slot.innerHTML = '';
-    panel.innerHTML = `<div class="ph">⑥ ${esc(step(5))}　<span style="font-size:12px;color:var(--mo-3)">
-      ${session.tutorialFirstBattle ? '先看五项来源，再看最终作品得分　·　' : ''}
-      对手以「${STYLE_NAMES[out.npcStyle]}·${esc(out.npcMannerName)}」应战，掷出 ${out.npcDice} 点</span></div>
-      <div style="font-size:14px;color:var(--mo-2);line-height:1.8" id="btNarrate">${esc(copy.settling || '正在逐项计分……')}</div>`;
-
+    phase('score');
+    const countered = !!out.mech?.wea?.hit;
+    if (countered) {
+      portrait('countered');
+      const badge = brief.querySelector('.bt-signature');
+      if (badge && out.mech.tri && out.mech.wea.retention === 0) badge.classList.add('closed');
+    }
+    const resultPhrase = `对手以「${STYLE_NAMES[out.npcStyle]}·${out.npcMannerName}」应战，掷出 ${out.npcDice} 点`;
+    const role = brief.querySelector('.bt-intent');
+    role.textContent = `${STYLE_NAMES[out.npcStyle]} · ${out.npcMannerName} · ${out.npcDice} 点`;
+    panel.innerHTML = `<div class="ph">⑥ ${esc(step(5))}</div>
+      <p id="btNarrate">${esc(resultPhrase)}</p>
+      <button class="pick" id="btFast">跳过逐项计分</button>`;
+    this.skipReveal = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    panel.querySelector('#btFast').onclick = () => {
+      this.skipReveal = true;
+      this.endPause?.();
+    };
     await this.revealScores(out, session);
     await this.revealMech(out, session);
     await this.revealInsight(session);
+    const lines = [...panel.querySelectorAll('.mech-result')];
+    phase('verdict');
+    panel.innerHTML = `<div class="bt-duel"><span>我方 <b>${out.selfCalc.total}</b></span><span>对手 <b>${out.oppCalc.total}</b></span></div>`;
+    this.extraLines = lines;
     await this.showVerdict(out, session);
+    this.extraLines = [];
 
-    el.classList.remove('on');
-    el.innerHTML = '';
     return out;
   }
 
@@ -246,8 +281,8 @@ export class BattleStage {
           ${hint ? `<div class="pv">${hint}</div>` : ''}
         </button>`;
       }).join('');
-      panel.innerHTML = `<div class="ph">③ ${esc(session._stepStyleLabel || '选文体')}　<span style="font-size:12px;color:var(--mo-3)">三体共通 ×7 ＋ 本体专精 ×3　·　${this.untimed ? "练习不限时" : "限时 " + this.seconds + " 秒"}</span></div>
-        <div style="font-size:12px;line-height:1.7;color:var(--mo-3);margin:4px 2px 7px">三体共通是诗力、词力、联力的平均功底；本体专精是你本场选择的文体属性。属性最高不一定永远是答案，还要看风潮、文风、对手和灵感。</div>
+      panel.innerHTML = `<div class="ph">③ ${esc(session._stepStyleLabel || '选文体')}　<span style="font-size:12px;color:var(--mo-3)">${this.untimed ? "练习不限时" : "限时 " + this.seconds + " 秒"}</span></div>
+        <div style="font-size:12px;line-height:1.7;color:var(--mo-3);margin:4px 2px 7px">格律分取三体平均和本体专精。也可以针对对手的破绽选文体。</div>
         <div class="pick-row">${cards}</div>${this.weaknessTip(session)}${this.activeRow(session)}${this.onboardingRecommendHTML(session, 'style')}`;
       this.bindActive(panel, session);
       panel.querySelectorAll('[data-s]').forEach(b =>
@@ -268,6 +303,7 @@ export class BattleStage {
       const cards = session.manners.map(m => {
         const isHome = session.homeResolved && m === session.homeResolved;
         const isExperimental = m === session.experimentalManner;
+        const affinity = Math.round(session.affinityOf(m)*100);
         const mom = session.momentumPre(m);
         const momTxt = mom > 0 ? `<div class="mom">气势连捷 +${Math.round(mom * 100)}%</div>` : '';
         const homeTxt = isHome && session.homeBonus > 0 ? `<div class="home">本门 +${Math.round(session.homeBonus * 100)}%</div>` : '';
@@ -275,12 +311,13 @@ export class BattleStage {
         const experimentTxt = isExperimental ? `<div class="home">本场实验 ${experimentPct >= 0 ? '+' : ''}${experimentPct}%</div>` : '';
         return `<button class="pick" data-m="${m}">
           <div class="pn">${session.mannerNames[m]}</div>
+          <div class="bt-affinity">${session.tierOf(m)} ${affinity > 0 ? '+' : ''}${affinity}%</div>
           ${experimentTxt}${homeTxt}${momTxt}
         </button>`;
       }).join('');
       panel.innerHTML = `<div class="ph">④ ${esc(session._stepMannerLabel || '选风格')}　<span style="font-size:12px;color:var(--mo-3)">${this.untimed ? "练习不限时" : "限时 " + this.seconds + " 秒"}</span></div>
         <div class="pick-row">${cards}</div>
-        <div style="font-size:12px;color:var(--mo-3);margin:6px 2px 0">文风会影响题材相性、当朝风潮和连续取胜的气势连捷；「实验」的本场波动已锁定并标在按钮上。</div>
+        <div style="font-size:12px;color:var(--mo-3);margin:6px 2px 0">相性已含本门、风潮与实验修正。连捷另算。</div>
         ${this.weaknessTip(session)}
         ${this.activeRow(session)}${this.onboardingRecommendHTML(session, 'manner')}`;
       this.bindActive(panel, session);
@@ -410,9 +447,19 @@ export class BattleStage {
   weaknessTip(session) {
     const mech = session.npc && session.npc.mech;
     if (!mech || !mech.weakness) return '';
+    if (!session._mechValid) return '';
     const tip = weaknessHint(mech, { styleNames: STYLE_NAMES, mannerNames: session.mannerNames || {}, intentLocked: session.intentLocked });
     if (!tip) return '';
     return `<div class="jt-tip" style="margin:4px 2px 0"><span class="jt-tag">机</span>${esc(tip)}</div>`;
+  }
+
+  pause(ms) {
+    if (this.skipReveal) return Promise.resolve();
+    return new Promise(resolve => {
+      const done = () => { clearTimeout(timer); this.endPause = null; resolve(); };
+      const timer = setTimeout(done, ms);
+      this.endPause = done;
+    });
   }
 
   /** 五项逐条弹出累加——玩家要能看懂为什么赢 */
@@ -431,13 +478,13 @@ export class BattleStage {
       oppBox.appendChild(lineEl(oi));
       selfT.innerHTML = `<span>累计</span><b>${sAcc}</b>`;
       oppT.innerHTML = `<span>累计</span><b>${oAcc}</b>`;
-      play('score', { index: i, lead: Math.sign(sAcc - oAcc) });
-      await sleep(620);
+      if (!this.skipReveal) play('score', { index: i, lead: Math.sign(sAcc - oAcc) });
+      await this.pause(620);
     }
     if (out.selfCalc.breakdown.critMult !== 1) {
       selfBox.appendChild(lineEl({ key: 'mods', label: '神来之笔', value: out.selfCalc.total - sAcc, detail: `全场得分 ×${out.selfCalc.breakdown.critMult}` }));
-      goldBurst(this.el, 26);
-      await sleep(620);
+      if (!this.skipReveal) goldBurst(this.el, 26);
+      await this.pause(620);
     }
     const scoreLabel = esc((session.copy || {}).scoreLabel || '作品得分');
     selfT.innerHTML = `<span>${scoreLabel}</span><b>${out.selfCalc.total}</b>`;
@@ -447,7 +494,7 @@ export class BattleStage {
     const oppCls = out.result === 'lose' ? 'win' : out.result === 'win' ? 'lose' : '';
     if (selfCls) selfT.classList.add(selfCls);
     if (oppCls) oppT.classList.add(oppCls);
-    await sleep(420);
+    await this.pause(420);
   }
 
   /** 结算明细·机制段（阶段 B）：招牌被压制与否 / 破绽本场状态 / 修正生效逐条解释 */
@@ -461,7 +508,7 @@ export class BattleStage {
       lines.map(l => `<div class="mech-line tone-${l.tone}">
         <span class="lb">${esc(l.label)}</span><span class="bd">${esc(l.body)}</span></div>`).join('');
     this.el.querySelector('#btPanel').appendChild(box);
-    await sleep(700);
+    await this.pause(700);
   }
 
   /** 知人论世揭示：把结算时写入 session._revealLines 的洞察逐条呈现 */
@@ -474,7 +521,7 @@ export class BattleStage {
       lines.map(l => `<div class="mech-line tone-info"><span class="lb">洞察</span><span class="bd">${esc(l)}</span></div>`).join('');
     const panel = this.el.querySelector('#btPanel');
     if (panel) panel.appendChild(box);
-    await sleep(700);
+    await this.pause(700);
   }
 
   /** 殿试场间评语（阶段 B）：机制主考官王侍郎的「跨场适应」叙事化 */
@@ -505,7 +552,7 @@ export class BattleStage {
       draw: `双方仅差 ${Math.abs(out.selfCalc.total - out.oppCalc.total)} 分（≤${drawPct}%），判为平局。`
     }[out.result];
     const copy = session.copy || {};
-    const sub = ({ win: copy.verdictWin, lose: copy.verdictLose, draw: copy.verdictDraw }[out.result]) || defaultSub;
+    const sub = session.practice ? "练习结束，棋盘资源与战绩保持原样。" : ({ win: copy.verdictWin, lose: copy.verdictLose, draw: copy.verdictDraw }[out.result]) || defaultSub;
 
     const d = document.createElement('div');
     d.className = 'bt-result ' + out.result;
@@ -521,6 +568,7 @@ export class BattleStage {
         <p>${esc(sub)}</p>
         <p>原骰 ${receipt.raw.join('、')}　计分骰 ${receipt.pips.join('、')}　${receipt.fixed != null ? '固定发挥 ' + receipt.fixed + ' 分' : '骰面 +' + receipt.pct + '% · 追加使作品 +' + receipt.extraPct + '%'}</p>
         ${[out.selfCalc,out.oppCalc].map((calc, i) => `<h4>${i ? '对手' : '我方'} · ${calc.total} 分</h4>${calc.items.map(item => `<div>${esc(item.label)} ${item.value} 分 · ${esc(item.detail)}</div>`).join('')}`).join('')}`;
+      review.append(...(this.extraLines || []));
       this.el.appendChild(review);
     }
 
@@ -534,7 +582,7 @@ export class BattleStage {
     }
 
     play(out.result === 'win' ? 'win' : out.result === 'lose' ? 'lose' : 'choice');
-    if (out.result === 'win') goldBurst(this.el, 34);
+    if (!this.skipReveal && out.result === 'win') goldBurst(this.el, 34);
 
     // 入门卷·师友点拨复盘卡：仅首败且本阶段尚未点拨时展示（资格由引擎预计算到 session._aidEligibleForLoss）。
     if (out.result === 'lose' && session._aidEligibleForLoss) {
@@ -550,6 +598,8 @@ export class BattleStage {
     btn.textContent = (out.result === 'lose' && session._aidEligibleForLoss)
       ? '记下了，继续赶考'
       : (copy.closeButton || (session.isHiddenFinal ? '观终卷' : session.isPalace ? '继续殿试' : '收笔'));
+    if (session.practice) btn.textContent = "回到棋盘";
+    btn.id = "btClose";
     this.el.appendChild(btn);
     await new Promise(r => btn.addEventListener('click', r));
   }

@@ -922,6 +922,7 @@ export class Game {
         firstMoveSeen: false,
         hudSeen: false,
         firstBattleSeen: false,
+        practiceOffered: false,
         scoreSeen: false,
         talentSeen: false,
         abilitySeen: false,

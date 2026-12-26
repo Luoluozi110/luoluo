@@ -9,6 +9,7 @@ import { BoardView } from './board.js?v=20260831firstrun1';
 import { Hud, radarSVG } from './hud.js?v=20260903wenxinbonds2';
 // 奇遇属性收益在 20260823eventattrs1 起于选择前完整展示；独立版本键避免旧模块缓存继续省略属性。
 import { Modals, talentEffectText } from './modals.js?v=20260903wenxinbonds2';
+import { practiceOpponent, canInvitePractice, createPracticeSession } from '../engine/battle-practice.js';
 import { BattleStage } from './battle.js?v=20260831firstrun1';
 import { AlbumUI } from './album.js?v=20260902endscroll1';
 import { CodexUI } from './codex.js?v=20260831firstrun1';
@@ -345,18 +346,47 @@ function startOnboardingTutorial() {
 
 async function showTutorialRunIntro() {
   const ov = modals.open(`
-    <div class="modal scroll-frame paper ob-intro" style="width:min(620px,calc(100vw - var(--safe-left) - var(--safe-right) - 24px))">
+    <div class="modal scroll-frame paper ob-intro" role="dialog" aria-labelledby="practiceTitle">
       <div class="kind">教 学 局</div>
-      <div class="title-ink" style="font-size:36px;text-align:center">边玩边教 · 论战与文心</div>
-      <hr class="hr-ink"/>
-      <div class="stage-story" style="font-size:15.5px;line-height:2.05;letter-spacing:.03em;text-align:left;white-space:pre-line">
-这局会带你走一遍真实规则：\n\n· 掷骰行路，落入格子触发事件、问答与论战；\n· 首场论战逐步讲解「审题→选文体→选风格→掷骰→算分」，看清分数从何而来；\n· 首次获得文心时，说明被动/主动的区别与用法；\n· 论战落败时会收到师友点拨，复盘主要失分。\n\n本局不计入图鉴、名篇、造诣或完成局数，也不占用正式存档；随时可从右上角菜单退出。</div>
-      <div class="btn-row" style="margin-top:16px">
-        <button class="btn btn-primary" data-ok>开始试炼</button>
+      <h2 id="practiceTitle" class="title-ink">先试一场论战？</h2>
+      <div class="stage-story">跟周小满对一回诗。用 12 点练习灵感，试试多掷一骰，或见好就收。<br>练习不限时，不花棋盘上的灵感。也可以直接行棋，沿途再学。</div>
+      <div class="btn-row">
+        ${practiceOpponent(game) ? '<button class="btn btn-primary" data-practice-now>跟周小满试笔</button>' : ''}
+        <button class="btn btn-ink" data-ok>直接行棋</button>
       </div>
+      <p>教学进度单独保存，不计入图鉴、名篇、造诣和正式战绩。</p>
     </div>`, 'ob-tutorial-intro');
   play('stage');
-  await new Promise(r => ov.querySelector('[data-ok]').addEventListener('click', () => { modals.close(ov); r(); }));
+  await handlePracticeChoice(ov, game);
+}
+
+async function handlePracticeChoice(ov, owner) {
+  const accept = await new Promise(resolve => {
+    ov.querySelector('[data-ok]').onclick = () => resolve(false);
+    const now = ov.querySelector('[data-practice-now]');
+    if (now) now.onclick = () => resolve(true);
+  });
+  modals.close(ov);
+  if (!accept || owner !== game) return;
+  const session = createPracticeSession(owner);
+  if (!session) return;
+  owner.s.tutorialState.practiceOffered = true;
+  await owner.ui.runBattle(session);
+}
+
+async function invitePractice(owner) {
+  if (!canInvitePractice(owner)) return;
+  owner.s.tutorialState.practiceOffered = true;
+  autoSaveRun(owner, true);
+  const ov = modals.open(`
+    <div class="modal scroll-frame paper ob-intro" role="dialog" aria-labelledby="inviteTitle">
+      <div class="kind">第三回合 · 课间试笔</div>
+      <h2 id="inviteTitle" class="title-ink">周小满邀你对诗</h2>
+      <div class="stage-story">这一路还没遇上论战。要试试怎样破招、何时收笔吗？演练不限时，不走回合，不耗你的灵感。</div>
+      <div class="btn-row"><button class="btn btn-primary" data-practice-now>试一场</button>
+        <button class="btn btn-ink" data-ok>继续行棋</button></div>
+    </div>`, 'practice-invitation');
+  await handlePracticeChoice(ov, owner);
 }
 
 function openMainSettings() {
@@ -801,7 +831,9 @@ async function onRoll() {
   hud.setRollEnabled(false);
   board.clearHint();
   try {
-    await game.playTurn();
+    const owner = game;
+    await owner.playTurn();
+    if (owner === game) await invitePractice(owner);
   } catch (e) {
     console.error(e);
     hud.toast('对局异常：' + (e && e.message || e));
