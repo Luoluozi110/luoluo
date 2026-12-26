@@ -271,6 +271,7 @@ function buildMainMenu() {
   schoolEl.querySelector('[data-main-start]')?.addEventListener('click', () => openSchoolScreen({ resync: false }));
   schoolEl.querySelector('[data-main-continue]')?.addEventListener('click', () => { if (hasRun()) loadGame(); });
   schoolEl.querySelector('[data-main-onboarding]')?.addEventListener('click', openOnboardingHub);
+  updateCustomMenuTag();
   schoolEl.querySelector('[data-main-settings]')?.addEventListener('click', openMainSettings);
   schoolEl.querySelector('[data-main-help]')?.addEventListener('click', openMainHelp);
   schoolEl.querySelector('[data-main-album]')?.addEventListener('click', () =>
@@ -400,6 +401,7 @@ function openMainSettings() {
         <div class="menu-list">
           ${soundControls()}
           <button class="btn btn-ink menu-item" data-setting-quality>画质：${quality === 'low' ? '省电档' : '高画质'}</button>
+          <button class="btn btn-ink menu-item" data-setting-content>本机配置（高级）</button>
           <button class="btn btn-primary menu-item" data-setting-back>${inRun ? '返回棋盘' : '返回主菜单'}</button>
         </div>
 
@@ -412,6 +414,10 @@ function openMainSettings() {
       setTier(getTier() === 'low' ? 'high' : 'low');
       board?.applyQuality?.();
       refresh();
+    });
+    ov.querySelector('[data-setting-content]')?.addEventListener('click', () => {
+      modals.close(ov);
+      openCustomConfig();
     });
     ov.querySelector('[data-setting-back]')?.addEventListener('click', () => modals.close(ov));
     ov.addEventListener('click', e => { if (e.target === ov) modals.close(ov); });
@@ -1192,55 +1198,93 @@ function migrateLegacyOfficialDiceTalents(project) {
   return { project: next, migrated };
 }
 
-function openCustomConfig() {
-  const cur = localStorage.getItem('feihua_custom_config');
-  const html = `
-    <div class="modal paper" style="width:min(620px,calc(100vw - var(--safe-left) - var(--safe-right) - 24px))">
-      <div class="mtitle"><h2>载 入 自 定 义 配 置</h2></div>
-      <div style="font-size:13px;color:var(--mo-3);line-height:1.85;margin:4px 2px 12px">
-        把「内容编辑器」导出的 <code>feihua-content.json</code> 粘贴或上传到此处，<br/>
-        即可让<b>当前浏览器里的游戏</b>立即使用你改过的题库 / 奇遇 / 文心 / NPC / 相性——<b>无需重新部署</b>。<br/>
-        配置仅存于本机（刷新仍生效）；点「恢复默认配置」可清除。
-      </div>
-      <p data-config-status role="status">${esc(configSummary())}</p>
-      <textarea id="cfgTA" class="cfg-ta" placeholder="在此粘贴 feihua-content.json 的内容…"></textarea>
-      <div class="modal-actions" style="margin-top:12px">
-        <label class="btn" style="cursor:pointer">上传文件<input type="file" id="cfgFile" accept=".json,application/json" style="display:none"/></label>
-        <button class="btn primary" id="cfgApply">应用配置</button>
-        <button class="btn" id="cfgReset">恢复默认配置</button>
-        <button class="btn" id="cfgClose">关闭</button>
-      </div>
-      <div id="cfgMsg" style="font-size:12px;margin-top:10px;min-height:16px"></div>
+function updateCustomMenuTag() {
+  const settings = schoolEl?.querySelector('[data-main-settings]');
+  if (settings) {
+    settings.textContent = '设置';
+    if (customProject) {
+      const tag = document.createElement('small');
+      tag.textContent = '自定义';
+      settings.appendChild(tag);
+    }
+  }
+}
 
-      <hr style="border:none;border-top:1px dashed var(--mo-4);margin:16px 0 12px" />
-      <div style="font-size:13px;color:var(--mo-2);line-height:1.8">
-        <b>云端自动同步（所有玩家共享）</b><br/>
-        填入「内容编辑器」发布后给出的云端地址；保存后<b>本机及所有玩家启动时自动拉取</b>，无需手动载入。
+function showConfigNotice(message) {
+  if (inRun && hud) { hud.toast(message); return; }
+  updateCustomMenuTag();
+  const notice = document.createElement('div');
+  notice.className = 'menu-config-notice';
+  notice.setAttribute('role', 'status');
+  notice.textContent = message;
+  document.querySelector('.menu-config-notice')?.remove();
+  document.body.appendChild(notice);
+  setTimeout(() => notice.remove(), 3000);
+}
+
+function openCustomConfig() {
+  const html = `
+    <div class="modal paper config-modal" role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
+      <div class="mtitle"><h2 id="cfgTitle">本 机 配 置</h2></div>
+      <p data-config-status role="status">${esc(configSummary())}</p>
+      <p>选择编辑器导出的 JSON，或直接粘贴内容。应用后会替换上一次自定义配置，刷新后仍生效。当前对局保持原规则。</p>
+      <div class="config-actions">
+        <button class="btn btn-ink" id="cfgChoose">选择文件</button>
+        <input type="file" id="cfgFile" accept=".json,application/json" hidden />
+        <button class="btn btn-ink" id="cfgReset">恢复默认配置</button>
       </div>
-      <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap">
-        <input id="cloudUrlInput" class="cfg-url" style="flex:1;min-width:220px"
-          placeholder="https://raw.githubusercontent.com/.../feihua-content.json" value="${esc(cloudConfigUrl)}" />
-        <button class="btn primary" id="cloudSave">保存并同步</button>
-        <button class="btn" id="cloudClear">清除</button>
+      <textarea id="cfgTA" class="cfg-ta" aria-label="本机 JSON 配置" spellcheck="false" placeholder="在此粘贴 feihua-content.json 的内容…"></textarea>
+      <div id="cfgMsg" role="status" aria-live="polite"></div>
+      <div class="config-actions">
+        <button class="btn btn-primary" id="cfgApply">应用配置</button>
+        <button class="btn btn-ink" id="cfgClose">关闭</button>
       </div>
-      <div id="cloudMsg" style="font-size:12px;margin-top:8px;min-height:16px"></div>
+      <details class="config-cloud">
+        <summary>云端同步地址</summary>
+        <p>此地址只保存在当前浏览器。启动时自动读取该地址的内容，清除后下次启动沿用内置地址。不会向其他玩家发布配置。</p>
+        <input id="cloudUrlInput" class="cfg-url" aria-label="云端地址"
+          placeholder="https://…/feihua-content.json" value="${esc(cloudConfigUrl)}" />
+        <div class="config-actions">
+          <button class="btn btn-ink" id="cloudSave">保存并同步</button>
+          <button class="btn btn-ink" id="cloudClear">清除地址</button>
+        </div>
+        <div id="cloudMsg" role="status"></div>
+      </details>
     </div>`;
   const ov = modals.open(html, 'customConfig');
   const ta = ov.querySelector('#cfgTA');
-  if (cur) { try { ta.value = JSON.stringify(JSON.parse(cur), null, 2); } catch (_) { ta.value = cur; } }
-  ov.querySelector('#cfgFile').addEventListener('change', e => {
-    const f = e.target.files[0]; if (!f) return;
-    const r = new FileReader();
-    r.onload = () => { ta.value = r.result; };
-    r.readAsText(f); e.target.value = '';
+  if (customProject) ta.value = JSON.stringify(customProject, null, 2);
+  const fileInput = ov.querySelector('#cfgFile');
+  const choose = ov.querySelector('#cfgChoose');
+  const apply = ov.querySelector('#cfgApply');
+  choose.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', async () => {
+    const f = fileInput.files[0];
+    if (!f) return;
+    choose.disabled = apply.disabled = ta.disabled = true;
+    try {
+      const value = await f.text();
+      ta.value = value;
+      setMsg('已选 ' + f.name + '。点击应用配置后生效。');
+    } catch {
+      setMsg('无法读取文件。请重新选择，或直接粘贴内容。', true);
+    } finally {
+      fileInput.value = '';
+      choose.disabled = apply.disabled = ta.disabled = false;
+    }
   });
   const setMsg = (t, bad) => { const m = ov.querySelector('#cfgMsg'); m.textContent = t; m.style.color = bad ? 'var(--bad)' : 'var(--mo-2)'; };
   const setCloudMsg = (t, bad) => { const m = ov.querySelector('#cloudMsg'); m.textContent = t; m.style.color = bad ? 'var(--bad)' : 'var(--mo-2)'; };
   ov.querySelector('#cfgClose').addEventListener('click', () => modals.close(ov));
   ov.querySelector('#cfgReset').addEventListener('click', () => {
-    try { selectProjects(cloudProject, null, () => localStorage.removeItem('feihua_custom_config')); }
+    try {
+      selectProjects(cloudProject, null, () => {
+        localStorage.removeItem('feihua_custom_config');
+        if (localStorage.getItem('feihua_custom_config') !== null) throw Error('清除失败，原配置仍在使用。');
+      });
+    }
     catch (err) { setMsg(err.message, true); return; }
-    modals.close(ov); hud.toast('已恢复默认配置');
+    modals.close(ov); showConfigNotice('已清除本机覆盖。' + configSummary());
   });
   ov.querySelector('#cfgApply').addEventListener('click', () => {
     let obj;
@@ -1255,12 +1299,15 @@ function openCustomConfig() {
     }
     const migrated = migrateLegacyOfficialDiceTalents(proj);
     try {
-      selectProjects(cloudProject, migrated.project, () =>
-        localStorage.setItem('feihua_custom_config', JSON.stringify(migrated.project)));
+      selectProjects(cloudProject, migrated.project, () => {
+        const encoded = JSON.stringify(migrated.project);
+        localStorage.setItem('feihua_custom_config', encoded);
+        if (localStorage.getItem('feihua_custom_config') !== encoded) throw Error('未能写入本机，原配置仍在使用。');
+      });
     } catch (err) { setMsg('合并或保存失败。' + err.message, true); return; }
     modals.close(ov);
     const notice = migrated.migrated.length ? `；已迁移旧版官方文心：${migrated.migrated.join('、')}` : '';
-    hud.toast(`已载入自定义配置（${keys.join('/')}），下一局起生效${notice}`);
+    showConfigNotice(`已载入自定义配置，新局生效${notice}`);
   });
   // 云端同步地址：保存即拉取一次，持久化到本机
   ov.querySelector('#cloudSave').addEventListener('click', async () => {
@@ -1284,7 +1331,7 @@ function openCustomConfig() {
     writeCloudCache(url, proj);
     updateConfigStatus();
     setCloudMsg('已在本机保存云端地址，下局生效。');
-    hud.toast('云端配置已同步');
+    showConfigNotice('云端配置已同步');
   });
   ov.querySelector('#cloudClear').addEventListener('click', () => {
     try { selectProjects(null, customProject, () => localStorage.removeItem('feihua_cloud_config_url')); }

@@ -2248,3 +2248,32 @@ body:has(#modalLayer .overlay:not(.gameMenu):not(.is-hidden)) #menuBtn:not(.on) 
   .grade-scroll .pname { display:none; }
   .result-actions .btn { font-size:15px; padding:6px 10px; }
 }
+
+/* 本机内容补丁 */
+.modal.config-modal {
+  width:min(560px,calc(100vw - var(--safe-left) - var(--safe-right) - 24px));
+  line-height:1.55; overflow:auto; padding:clamp(14px,4vw,24px);
+  color:var(--mo); overflow-wrap:anywhere; overscroll-behavior:contain;
+}
+.config-modal .mtitle { justify-content:center; }
+.config-modal [data-config-status] { text-align:center; color:var(--jade,#28634c); font-size:14px; }
+.config-modal p { margin:8px 0; font-size:15px; }
+.config-modal .cfg-ta { min-height:96px; height:clamp(96px,17dvh,180px); display:block; }
+.config-modal .cfg-url { width:100%; box-sizing:border-box; font-size:16px; }
+.config-modal .config-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:10px 0; }
+.config-modal .btn { min-height:44px; font-size:15px; padding:6px 3px; letter-spacing:0; white-space:normal; }
+.config-modal [role="status"] { font-size:14px; }
+.config-modal #cfgMsg:not(:empty) { margin-top:6px; }
+.config-cloud { border-top:1px solid rgba(111,76,46,.22); }
+.config-cloud summary { line-height:44px; cursor:pointer; }
+
+.config-modal #cfgApply {
+  background:#963f28; color:#fff5df; border-color:#753322;
+  box-shadow:0 3px 0 #682d1e;
+}
+.menu-config-notice {
+  position:fixed; z-index:30000; top:calc(var(--safe-top,0px) + 10px); left:50%;
+  transform:translateX(-50%); width:max-content; max-width:calc(100vw - 32px);
+  border-radius:8px; padding:10px 15px; color:#fff9e8; background:#234845;
+  line-height:1.5; font-size:15px; text-align:center; pointer-events:none;
+}
