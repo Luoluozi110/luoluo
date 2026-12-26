@@ -311,3 +311,5 @@
 }
 
 .hud__tools { display:inline-flex; align-items:center; min-height:44px; padding:0 10rpx; color:var(--fh-ink); font-size:26rpx; }
+
+.hud__warning { color:#8a351f; background:#fff3d7; padding:12rpx; font-size:24rpx; line-height:1.5; }

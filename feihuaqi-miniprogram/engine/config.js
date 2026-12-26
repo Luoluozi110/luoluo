@@ -163,16 +163,21 @@ export function applyProjectOverride(baseCfg, project, options = {}) {
     next.narrative = { ...next.narrative, endScroll: source.narrative.endScroll };
   }
   CONTRACT.assertConfig(next);
+  const revision = Number.isSafeInteger(project._version) ? 'v' + project._version : 'patch';
+  next.contentRevision = (source.contentRevision || BUNDLED_REVISION) + '/' + revision;
   return normalizeConfig(next);
 }
 
 export const validateConfig = CONTRACT.validateConfig;
 export const validateProject = CONTRACT.validateProject;
 
+const BUNDLED_REVISION = 'wenxinqi-20261227';
+
 /** 归一化：补齐派生结构，容忍内容方省略可选字段 */
 export function normalizeConfig(cfg) {
   if (storedConfigs.has(cfg)) return cfg;
   normalizeNpcIds(cfg);
+  cfg.contentRevision = cfg.contentRevision || BUNDLED_REVISION;
   const source = copyJson(cfg);
   cfg.numericVersion = Number(cfg.numericVersion) || Number(cfg.attrs && cfg.attrs.numericVersion) || 1;
   normalizeNumericRates(cfg);

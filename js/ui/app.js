@@ -212,7 +212,7 @@ function endOnboardingTutorial() {
 function buildMainMenu() {
   const canContinue = hasRun();
   const runs = listRuns().filter(r => !r.over);
-  const best = runs.find(r => r.manual) || runs[0] || null;
+  const best = runs.find(r => r.slot === loadBestRun({latest:true})?.slot);
   const continueDetail = best
     ? `${best.manual ? '手动存档' : '自动存档'} · 第 ${best.turn} 回合${best.savedAt ? ` · ${new Date(best.savedAt).toLocaleTimeString('zh-CN', { hour12: false })}` : ''}`
     : '尚无可继续的未完成对局';
@@ -378,7 +378,7 @@ async function handlePracticeChoice(ov, owner) {
 async function invitePractice(owner) {
   if (!canInvitePractice(owner)) return;
   owner.s.tutorialState.practiceOffered = true;
-  autoSaveRun(owner, true);
+  autoSaveRun(owner);
   const ov = modals.open(`
     <div class="modal scroll-frame paper ob-intro" role="dialog" aria-labelledby="inviteTitle">
       <div class="kind">第三回合 · 课间试笔</div>
@@ -431,7 +431,7 @@ function openMainHelp() {
       <div class="mtitle"><h2 id="mainHelpTitle">游 戏 说 明</h2></div>
       <div class="help-sections">
         <section><b>目标</b><p>沿三圈科场路线前行，积累才学与文心，通过阶段晋阶试，最终完成殿试与终局成卷。</p></section>
-        <section><b>开始与继续</b><p>“开始游戏”总是建立新局；“继续游戏”仅在存在未完成存档时可用，并优先读取手动存档。</p></section>
+        <section><b>开始与继续</b><p>“开始游戏”会建立新局。“继续上局”读取最近的正式进度，也可以在局内菜单选择手动档。</p></section>
         <section><b>返回</b><p>选流派、入门卷、设置与说明均可返回主菜单；对局中可用右上角菜单保存或返回主菜单。</p></section>
         <section><b>操作</b><p>鼠标或触控选择按钮；棋盘支持拖动平移，移动端支持双指缩放。右上角扬声器可快速静音。</p></section>
       </div>
@@ -456,45 +456,22 @@ function clearRunIfFinished() {
 }
 
 /* ------------------------------------------------ 存档管线（v2） */
-let lastAutoSave = 0;
-
-/** 把自动保存挂到引擎的「安全保存点」回调上 */
+// 保存点由引擎确认。手动档只在玩家点「保存」时改写。
 function wireGameSaves(g) {
   g.onSavePoint = () => autoSaveRun(g);
-  // 升级等「玩家主动推进」操作调用：立即落盘，避免升级后到下一存档点前重载导致回退。
-  // 同步手动槽（若存在且未结束），保证「继续上局」从自动/手动任一槽读都反映最新进度。
   g.onForceSave = () => forceSaveRun(g);
 }
 
-/**
- * 强制落盘（升级等主动推进时调用）：写入自动槽，并同步手动槽（若存在且未结束）。
- * 与 autoSaveRun 的区别：跳过防抖、且把手动槽一并刷新，确保「继续上局」无论读哪个槽都拿到最新进度。
- */
 function forceSaveRun(g) {
-  if (!g || !g.s || g.s.over) return;
-  const tutorial = g.s.tutorial === true;
-  const autoSlot = tutorial ? RUN_SAVE_TUTORIAL_KEY : RUN_SAVE_KEY;
-  const manualSlot = tutorial ? RUN_SAVE_TUTORIAL_KEY : RUN_SAVE_MANUAL_KEY;
-  const a = saveRun(g, autoSlot, { tutorial });
-  const m = loadRun(manualSlot);
-  if (m && !m.__corrupt && m.state && !m.state.over) saveRun(g, manualSlot, { tutorial });
-  if (a.where !== 'local') hud.toast('本地存储不可用，本次进度仅暂存于内存/会话（关闭页面将丢失）');
-  else if (a.tooBig) hud.toast('存档体积较大，建议及时结算本局');
+  return autoSaveRun(g);
 }
 
-/**
- * 自动存档（写入自动槽）。带 300ms 防抖：殿试等流程一回合内可能触发多次保存点。
- * force=true 时跳过防抖（开局首存）。
- */
-function autoSaveRun(g, force = false) {
-  if (!g || !g.s || g.s.over) return;
-  const now = Date.now();
-  if (!force && now - lastAutoSave < 300) return;
-  lastAutoSave = now;
+function autoSaveRun(g) {
+  if (!g?.s || g.s.over || g.turnInProgress || g.turnInterrupted || g !== game) return;
   const tutorial = g.s.tutorial === true;
   const slot = tutorial ? RUN_SAVE_TUTORIAL_KEY : RUN_SAVE_KEY;
   const r = saveRun(g, slot, { tutorial });
-  if (!r.ok) return;
+  if (!r.ok) { hud.toast('存档失败，已保留上一完整回合'); return; }
   if (r.where !== 'local') hud.toast('本地存储不可用，本次进度仅暂存于内存/会话（关闭页面将丢失）');
   else if (r.tooBig) hud.toast('存档体积较大，建议及时结算本局');
 }
@@ -663,7 +640,7 @@ async function startGame(schoolId, loadout, playerName, opts = {}) {
   board.cellEls.forEach(e => e.classList.remove('active'));
 
   inRun = true;
-  game = new Game(cfg, makeUi(), Math.random);
+  game = new Game(cfg, makeUi());
   wireGameSaves(game);
   // 教学局：图鉴（对手/文心/天象）全部静默，演练不污染正式收集。
   setCodexSilent(tutorial);
@@ -702,7 +679,7 @@ async function startGame(schoolId, loadout, playerName, opts = {}) {
   setScene('board');          // 进入对局：行进配乐
   setTension(0);
   setStage(stageFromProgress(game.progress())); // 按当前科考阶段移调（宫→商→角→徵→羽）
-  autoSaveRun(game, true); // 开局即存（跳过防抖），关闭后可从「继续上局」恢复
+  autoSaveRun(game); // 开局即存，关闭后可从「继续上局」恢复
   enableRoll();
 }
 
@@ -844,7 +821,12 @@ async function onRoll() {
     if (owner === game) await invitePractice(owner);
   } catch (e) {
     console.error(e);
-    hud.toast('对局异常：' + (e && e.message || e));
+    if (game?.turnInterrupted && !game.s.over) {
+      const tutorial = !!game.s.tutorial;
+      await loadGame({ tutorial, slot: tutorial ? RUN_SAVE_TUTORIAL_KEY : RUN_SAVE_KEY });
+      if (game?.turnInterrupted) openMainMenu();
+      else hud.toast('本回合未结算，已回到上一个存档点');
+    } else hud.toast('对局异常：' + (e && e.message || e));
   }
   rolling = false;
   if (game && !game.s.over) enableRoll();
@@ -906,15 +888,16 @@ function closeMenu() {
 }
 
 function showMenu() {
+  if (rolling || game?.turnInProgress) { hud.toast('本回合结束后可打开菜单'); return; }
   const tutorial = !!(game && game.s && game.s.tutorial);
   const canSave = !!(game && !game.s.over);
   const canLoad = tutorial ? hasRun({ tutorial: true }) : hasRun();
-  // 存档摘要：教学局读教学槽；正式局优先手动槽（保留关键节点），其次自动槽
-  const runs = (tutorial ? listRuns({ tutorial: true }) : listRuns()).filter(r => !r.over);
-  const best = runs.find(r => r.manual) || runs[0] || null;
+  const runs = listRuns({tutorial}).filter(r => !r.over && r.tutorial === tutorial);
+  const best = runs.find(r => r.slot === loadBestRun({tutorial, latest:true})?.slot);
+  const other = runs.find(r => r !== best);
   const fmt = t => t ? new Date(t).toLocaleTimeString('zh-CN', { hour12: false }) : '';
   const loadLabel = best
-    ? `读取存档（第${best.turn}回合 · ${fmt(best.savedAt)}）`
+    ? `读取${best.manual ? '手动档' : '自动档'}（第${best.turn}回合 · ${fmt(best.savedAt)}）`
     : '没有可用存档';
   const html = `
     <div class="modal paper compact-modal" style="width:min(360px,calc(100vw - var(--safe-left) - var(--safe-right) - 24px))">
@@ -922,6 +905,7 @@ function showMenu() {
       <div class="menu-list">
         <button class="btn btn-ink menu-item" data-save ${canSave ? '' : 'disabled'}>${canSave ? (tutorial ? '保存当前进度' : '保存当前进度（手动存档）') : '暂无进行中的对局'}</button>
         <button class="btn btn-ink menu-item" data-load ${canLoad ? '' : 'disabled'}>${tutorial ? '继续教学局' : loadLabel}</button>
+        ${other ? `<button class="btn btn-ink menu-item" data-load-other>读取${other.manual ? '手动档' : '自动档'}（第${other.turn}回合 · ${fmt(other.savedAt)}）</button>` : ''}
         <button class="btn btn-ink menu-item" data-save-transfer>存档码（导入／导出）</button>
         <button class="btn btn-ink menu-item" data-codex>图鉴阁</button>
         <button class="btn btn-ink menu-item" data-leaderboard>☁ 云端排行榜</button>
@@ -934,7 +918,7 @@ function showMenu() {
       <div style="font-size:12px;color:var(--mo-3);text-align:center;margin-top:12px;letter-spacing:.05em;line-height:1.7">
         ${tutorial
           ? '教学局独立存档，不影响正式对局；返回后可随时从「入门卷」续学。'
-          : '每回合结束自动存档；「保存当前进度」另存为手动档，不被覆盖。<br/>关闭页面后，可从「主菜单 · 继续上局」恢复（读取时手动档优先）。'}
+          : '每回合结束自动存档；「保存当前进度」另存为手动档，不被覆盖。<br/>关闭页面后，可从「主菜单 · 继续上局」恢复（读取最近进度）。'}
       </div>
     </div>`;
   const ov = modals.open(html, 'gameMenu');
@@ -942,6 +926,7 @@ function showMenu() {
   if (menuEl) menuEl.classList.add('on');
   ov.querySelector('[data-save]')?.addEventListener('click', () => { saveGame(); closeMenu(); });
   ov.querySelector('[data-load]')?.addEventListener('click', () => { closeMenu(); loadGame({ tutorial }); });
+  ov.querySelector('[data-load-other]')?.addEventListener('click', () => { closeMenu(); loadGame({tutorial, slot:other.slot}); });
   ov.querySelector('[data-save-transfer]')?.addEventListener('click', () => {
     closeMenu();
     albumUI.openSaveTransfer({
@@ -1330,7 +1315,7 @@ function saveGame() {
 async function loadGame(opts = {}) {
   const tutorial = opts.tutorial === true;
   await ensureGameUi();          // 从主菜单直接“继续上局”时，棋盘/HUD 尚未构建，须先补齐再使用
-  const best = loadBestRun({ tutorial });
+  const best = loadBestRun({ tutorial, latest:true, slot:opts.slot });
   if (!best) { hud.toast(tutorial ? '没有可继续的教学局' : '没有可读取的存档'); return; }
   if (best.obj.__corrupt) {
     hud.toast('存档数据已损坏，无法读取');
@@ -1346,7 +1331,7 @@ async function loadGame(opts = {}) {
   }
   // 用存档重建一局，再覆盖运行时状态并重建派生引用
   inRun = true;
-  game = new Game(cfg, makeUi(), Math.random);
+  game = new Game(cfg, makeUi());
   wireGameSaves(game);
   game.onVictory = (nm, sc) => Leaderboard.submit(nm, sc).catch(() => {});   // 通关 → 提交云端排行榜
   game.s = res.state;
@@ -1379,6 +1364,9 @@ async function loadGame(opts = {}) {
   hud.render(st, game);
   updateOnboardingBadge(st);
   showMenuButton(true);
+  setScene('board');
+  setTension(0);
+  setStage(stageFromProgress(game.progress()));
   enableRoll();
   hud.toast('已读取存档，继续科场之路');
   for (const w of res.warnings.slice(0, 2)) hud.toast('⚠ ' + w);  // 配置变更导致的失效引用提示
@@ -1439,6 +1427,9 @@ function crossRunFeedback(sum) {
 }
 
 async function showResult(sum) {
+  const slot = sum.tutorialRun ? RUN_SAVE_TUTORIAL_KEY : RUN_SAVE_KEY;
+  const saved = loadRun(slot);
+  if (saved?.state?.runId && saved.state.runId === sum.state?.runId) clearRun(slot);
   setScene('result');         // 科场结算：结算配乐
   const isTutorialResult = !!(game && game.s && game.s.tutorial) || !!sum.tutorialRun;
   // 先演「本局新解锁」，再落结算卷轴（教学局无新解锁，跳过动画）

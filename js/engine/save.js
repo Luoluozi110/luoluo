@@ -16,6 +16,7 @@
  */
 
 import { normalizePoetryState } from './end-scroll.js?v=20260902endscroll1';
+import { validRunRandom } from './run-random.js';
 import { SCALE, clampInt, legacyProgressToV2, legacyTenthsToV2 } from './numeric.js';
 
 export const RUN_SAVE_KEY = 'feihua_run_save';               // 自动存档槽（每回合结束）
@@ -39,7 +40,10 @@ export function archiveLegacyRunSlots({ tutorial = false } = {}) {
       const target = 'feihua_legacy_v2_' + key;
       let prior = null;
       try { prior = JSON.parse(storage.getItem(target) || 'null'); } catch (_) {}
-      if (!prior || Number(obj.savedAt) > Number(prior.savedAt)) storage.setItem(target, raw);
+      if (!prior || Number(obj.savedAt) > Number(prior.savedAt)) {
+        storage.setItem(target, raw);
+        if (storage.getItem(target) !== raw) throw new Error('未能保存旧局，请先释放存储空间');
+      }
     }
   }
 }
@@ -79,6 +83,7 @@ export function normalizeOnboardingState(raw) {
 
 /** 参与序列化的运行时状态白名单 */
 const STATE_KEYS = [
+  'runId', 'masteryLevel', 'randomState',
   'numericVersion', 'school', 'playerName', 'attrs', 'inspiration', 'inspirationMax',
   'passive', 'active', 'track', 'pos', 'branchId', 'branchIndex',
   'lap', 'routeIndex', 'ringId', 'phaseGateSeen', 'turn', 'phase', 'plannedMoveDice', 'sky', 'nextBattlePct', 'battle', 'events',
@@ -265,7 +270,14 @@ export function serializeRun(game) {
         state[k] = encodeValue(v);
     }
   }
-  return { v: RUN_SAVE_VERSION, savedAt: Date.now(), state };
+  if (game.rand?.snapshot) state.randomState = game.rand.snapshot();
+  return {
+    v: RUN_SAVE_VERSION, savedAt: Date.now(), state,
+    kind: s.tutorial ? 'tutorial' : 'formal',
+    rulesVersion: Number(s.numericVersion || game.cfg?.numericVersion) || 1,
+    contentVersion: game.cfg?.contentRevision || '',
+    checkpoint: { turn: s.turn, battles: Number(s.schoolState?.battleSeq) || 0 }
+  };
 }
 
 /* ------------------------------------------------ 迁移与校验 */
@@ -367,6 +379,10 @@ export function validateRun(obj) {
   if (typeof st.turn !== 'number' || st.turn < 0) return { ok: false, error: '存档回合数异常' };
   if (!Array.isArray(st.passive) || !Array.isArray(st.active)) return { ok: false, error: '文心数据异常' };
   if (!st.attrs || typeof st.attrs !== 'object') return { ok: false, error: '属性数据异常' };
+  if (st.randomState != null && !validRunRandom(st.randomState)) return { ok:false, error:'存档中的随机序列进度无效' };
+  if (obj.kind != null && obj.kind !== (st.tutorial ? 'tutorial' : 'formal')) return { ok:false, error:'对局类型不一致' };
+  if (obj.checkpoint && (obj.checkpoint.turn !== st.turn ||
+    obj.checkpoint.battles !== (Number(st.schoolState?.battleSeq) || 0))) return { ok:false, error:'回合结算记录不一致' };
   return { ok: true };
 }
 
@@ -384,6 +400,13 @@ export function deserializeRun(rawObj, cfg) {
 
   const warnings = [];
   const st = obj.state;
+  const version = Number(cfg.numericVersion || cfg.attrs?.numericVersion);
+  if (version && [obj.rulesVersion, st.numericVersion].some(v => v != null && Number(v) !== version)) {
+    return {ok:false, state:null, warnings, error:'存档与当前数值规则不同，原始存档保持不变'};
+  }
+  if (obj.contentVersion && cfg.contentRevision && obj.contentVersion !== cfg.contentRevision) {
+    warnings.push('内容版本有变，本局将按当前内容续玩');
+  }
   // 三圈路线与旧单环坐标不是同一空间；旧档缺少 routeIndex 时必须阻断，
   // 不能把旧 pos 静默当作新路线位置，否则玩家会被传送到错误阶段/格子。
   if (cfg && cfg.board && cfg.board.layout === 'concentric_spiral' && st.routeIndex == null) {
@@ -600,66 +623,69 @@ export function deserializeRun(rawObj, cfg) {
  */
 export function saveRun(game, slot = RUN_SAVE_KEY, { tutorial = false } = {}) {
   if (tutorial || game?.s?.tutorial) slot = RUN_SAVE_TUTORIAL_KEY;
-  const obj = serializeRun(game);
-  if (!obj) return { ok: false, where: null, bytes: 0, tooBig: false };
-  let text;
-  try { text = JSON.stringify(obj); }
-  catch (e) { return { ok: false, where: null, bytes: 0, tooBig: false }; }
-  const bytes = text.length;
-  const tooBig = bytes > SAVE_WARN_BYTES;
-
-  if (hasLS()) {
-    try {
-      localStorage.setItem(slot, text);
-      // 微信适配器等宿主可能吞掉超额写入异常。回读成功才可以清除上局的火种。
-      if (localStorage.getItem(slot) === text) {
-        if (slot === RUN_SAVE_KEY || slot === RUN_SAVE_MANUAL_KEY) game.confirmOpeningSave?.();
-        return { ok:true, where:'local', bytes, tooBig };
-      }
-    }
-    catch (e) { /* 配额/隐私模式 → 走 session */ }
+  if (game?.turnInProgress || game?.turnInterrupted) {
+    return { ok:false, where:null, reason:'pending-turn', bytes:0, tooBig:false };
   }
-  if (hasSS()) {
-    try { sessionStorage.setItem(slot, text); return { ok: true, where: 'session', bytes, tooBig }; }
-    catch (e) { /* 继续降级 */ }
+  const obj = serializeRun(game);
+  if (!obj) return { ok:false, where:null, bytes:0, tooBig:false };
+  const result = writeSlot(slot, obj);
+  if (result.where === 'local' && (slot === RUN_SAVE_KEY || slot === RUN_SAVE_MANUAL_KEY)) {
+    game.confirmOpeningSave?.();
+  }
+  return result;
+}
+
+// 导入旧进度时保留原 savedAt。writtenAt 只用于区分同一槽位不同介质的写入顺序。
+let lastWrite = 0;
+function writeSlot(slot, obj) {
+  let text;
+  try {
+    lastWrite = Math.max(Date.now(), lastWrite + 1);
+    text = JSON.stringify({...obj, writtenAt:lastWrite});
+  } catch (_) {
+    return { ok:false, error:'存档序列化失败', where:null, bytes:0, tooBig:false };
+  }
+  const bytes = text.length;
+  const result = {ok:true, bytes, tooBig:bytes > SAVE_WARN_BYTES};
+  for (const where of ['local','session']) {
+    try {
+      const storage = where === 'local' ? localStorage : sessionStorage;
+      storage.setItem(slot, text);
+      if (storage.getItem(slot) !== text) continue;
+      memorySlots.delete(slot);
+      if (where === 'local' && hasSS() && sessionStorage !== storage) {
+        try { sessionStorage.removeItem(slot); } catch (_) {}
+      }
+      return {...result, where};
+    } catch (_) { /* 配额、隐私模式或宿主吞写入异常，逐层降级 */ }
   }
   memorySlots.set(slot, text);
-  return { ok: true, where: 'memory', bytes, tooBig };
+  return {...result, where:'memory'};
 }
 
-/** 读指定槽位（local → session → memory），返回原始对象或 null */
+/** 不让旧的持久档遮住刚刚成功写入的会话档。损坏的原始数据留给玩家决定。 */
 export function loadRun(slot = RUN_SAVE_KEY) {
-  let raw = null;
-  if (hasLS()) { try { raw = localStorage.getItem(slot); } catch (e) { /* ignore */ } }
-  if (raw == null && hasSS()) { try { raw = sessionStorage.getItem(slot); } catch (e) { /* ignore */ } }
-  if (raw == null) raw = memorySlots.get(slot) || null;
-  if (raw == null) return null;
-  try { return JSON.parse(raw); }
-  catch (e) { return { __corrupt: true, slot }; }   // 损坏标记，供 UI 提示
+  let best = null, stamp = -Infinity, corrupt = false;
+  for (const read of [() => localStorage.getItem(slot), () => sessionStorage.getItem(slot), () => memorySlots.get(slot)]) {
+    let raw;
+    try { raw = read(); } catch (_) { continue; }
+    if (raw == null) continue;
+    try {
+      const obj = JSON.parse(raw);
+      if (!obj?.state) { corrupt = true; continue; }
+      const time = Number(obj.writtenAt || obj.savedAt) || 0;
+      if (time >= stamp) { best = obj; stamp = time; }
+    } catch (_) { corrupt = true; }
+  }
+  return best || (corrupt ? { __corrupt:true, slot } : null);
 }
 
-/**
- * 用已校验的原始存档替换指定槽位。供存档码导入使用，复用与 saveRun 相同的降级策略。
- * 返回 { ok, where, bytes, tooBig }；无效对象不会写入任何存储。
- */
 export function replaceRun(rawObj, slot = RUN_SAVE_KEY) {
   const chk = validateRun(rawObj);
-  if (!chk.ok) return { ok: false, error: chk.error, where: null, bytes: 0, tooBig: false };
-  let text;
-  try { text = JSON.stringify(rawObj); }
-  catch (e) { return { ok: false, error: '存档序列化失败', where: null, bytes: 0, tooBig: false }; }
-  const bytes = text.length;
-  const tooBig = bytes > SAVE_WARN_BYTES;
-  if (hasLS()) {
-    try { localStorage.setItem(slot, text); return { ok: true, where: 'local', bytes, tooBig }; }
-    catch (e) { /* 配额/隐私模式 → 走 session */ }
+  if (!chk.ok || isTutorialSave(rawObj) !== (slot === RUN_SAVE_TUTORIAL_KEY)) {
+    return { ok:false, error:chk.error || '对局类型与存档槽不符', where:null, bytes:0, tooBig:false };
   }
-  if (hasSS()) {
-    try { sessionStorage.setItem(slot, text); return { ok: true, where: 'session', bytes, tooBig }; }
-    catch (e) { /* 继续降级 */ }
-  }
-  memorySlots.set(slot, text);
-  return { ok: true, where: 'memory', bytes, tooBig };
+  return writeSlot(slot, rawObj);
 }
 
 /** 该存档对象是否为教学局（入门卷）存档 */
@@ -668,20 +694,22 @@ export function isTutorialSave(r) {
 }
 
 /**
- * 读取「最佳可用存档」：手动槽优先，其次自动槽。返回 { obj, slot } 或 null
+ * 读取指定槽或可用存档。latest 模式比较最近保存的进度。返回 { obj, slot } 或 null
  * tutorial=true 时只读教学局独立槽（入门卷「继续教学」专用）；缺省只读正式局双槽。
  */
-export function loadBestRun({ tutorial = false } = {}) {
+export function loadBestRun({ tutorial = false, latest = false, slot: requested } = {}) {
   const slots = tutorial ? [RUN_SAVE_TUTORIAL_KEY] : [RUN_SAVE_MANUAL_KEY, RUN_SAVE_KEY];
-  let m = null;
+  let best = null, corrupt = null;
   for (const slot of slots) {
-    const r = loadRun(slot);
-    if (!r || r.__corrupt) { if (!m) m = r && r.__corrupt ? { obj: r, slot } : m; continue; }
-    if (!r.state || r.state.over) continue;
-    return { obj: r, slot };
+    if (requested && requested !== slot) continue;
+    const obj = loadRun(slot);
+    if (!obj) continue;
+    if (obj.__corrupt) { corrupt = corrupt || {obj,slot}; continue; }
+    if (!obj.state || obj.state.over || (isTutorialSave(obj) !== tutorial && Number(obj.v) > 10)) continue;
+    if (!latest) return {obj,slot};
+    if (!best || (Number(obj.savedAt) || 0) >= (Number(best.obj.savedAt) || 0)) best = {obj,slot};
   }
-  // 手动槽存在但已结束/损坏时返回它以便 UI 提示（正式局路径维持 v9 语义）
-  return m;
+  return best || corrupt;
 }
 
 /** 是否有可继续的存档（tutorial=true 只看教学局槽；缺省只看正式局双槽） */

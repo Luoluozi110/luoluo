@@ -220,3 +220,18 @@ test('小程序可查阅文心、按实际报价精进并当场保存，重复�
   assert.equal(g.s.inspiration,card.after);
   host.closeTalents();host.onUnload();
 });
+
+test('小程序存储写入失效时常驻提醒，持久化恢复后清除',t=>{
+  items.clear();
+  const store=globalThis.localStorage;
+  globalThis.localStorage={...store,setItem(){}};
+  t.after(()=>{globalThis.localStorage=store;});
+  const host=openPage();
+  assert.match(host.data.saveWarning,/可能丢失/);
+  assert.equal(resumeGame().ok,true);
+  globalThis.localStorage=store;
+  host.persistRun();
+  assert.equal(host.data.saveWarning,'');
+  assert.equal(resumeGame().game.s.runId,host.game.s.runId);
+  host.onUnload();
+});

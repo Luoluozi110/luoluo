@@ -9,6 +9,7 @@
 import { RAW_CONFIG } from '../engine/embed-config.js';
 import { normalizeConfig } from '../engine/config.js';
 import { Game } from '../engine/game.js';
+import { createRunRandom } from '../engine/run-random.js';
 import { ATTR_NAMES, CREATIVE_KEYS, BASIC_KEYS } from '../engine/rules.js';
 import * as Save from '../engine/save.js';
 import { createUiAdapter } from './ui-adapter.js';
@@ -57,16 +58,15 @@ export function startGame(opts = {}) {
   };
 
   const ui = createUiAdapter({ autoAnswer: opts.autoAnswer === true, sink });
-  const game = new Game(cfg, ui, Math.random);
+  const game = new Game(cfg, ui, createRunRandom(opts.seed));
   const schoolId = opts.schoolId || (listSchools()[0] && listSchools()[0].id);
   game.start(schoolId, {
     loadout: opts.loadout || [],
     name: opts.playerName || '',
   });
 
-  // 引擎在关键节点会调用 onForceSave（战斗前后、阶段推进、答题结算等），
-  // 宿主负责真正落盘；缺了这个钩子，对局中断就会整局丢失。
-  game.onForceSave = () => saveCurrentRun(game);
+  // 回合内的中间结果不落盘。页面收到完整回合后写档，局外操作即时保存。
+  game.onForceSave = () => !game.turnInProgress && saveCurrentRun(game);
 
   return { game, ui, events, cfg };
 }
@@ -115,7 +115,7 @@ export function clearSavedRun() {
 export function resumeGame(opts = {}) {
   let best = null;
   try {
-    best = Save.loadBestRun();
+    best = Save.loadBestRun({latest:true});
   } catch (err) {
     return { ok: false, error: '存档读取异常' };
   }
@@ -132,12 +132,12 @@ export function resumeGame(opts = {}) {
 
   const sink = opts.sink || (() => {});
   const ui = createUiAdapter({ autoAnswer: opts.autoAnswer === true, sink });
-  const game = new Game(cfg, ui, Math.random);
+  const game = new Game(cfg, ui);
   game.s = res.state;
-  game.onForceSave = () => saveCurrentRun(game);
+  game.onForceSave = () => !game.turnInProgress && saveCurrentRun(game);
   game.rehydrate();
 
-  return { ok: true, game, cfg, turn: Number(game.s && game.s.turn) || 0 };
+  return { ok: true, game, cfg, warnings:res.warnings, turn: Number(game.s && game.s.turn) || 0 };
 }
 
 /**

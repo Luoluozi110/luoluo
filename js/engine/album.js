@@ -10,7 +10,7 @@
  */
 
 import { loadCodex, saveCodex } from './codex.js';
-import { loadRun, replaceRun, RUN_SAVE_KEY, RUN_SAVE_MANUAL_KEY, validateRun } from './save.js';
+import { clearRun, loadRun, replaceRun, RUN_SAVE_KEY, RUN_SAVE_MANUAL_KEY, validateRun } from './save.js';
 
 export const ALBUM_KEY = 'feihua_album';
 export const SAVECODE_KEY = 'feihua_savecode';
@@ -490,6 +490,7 @@ function parseCode(code) {
   }
   for (const run of [payload.runs.auto, payload.runs.manual]) {
     if (run == null) continue;
+    if (run.state?.tutorial) throw new Error('正式槽不能导入教学存档');
     const chk = validateRun(run);
     if (!chk.ok) throw new Error(`对局存档校验失败：${chk.error}`);
   }
@@ -512,8 +513,8 @@ export function importCode(code) {
   const manual = parsed.runs.manual;
   if (auto && !replaceRun(auto, RUN_SAVE_KEY).ok) throw new Error('自动对局存档写入失败');
   if (manual && !replaceRun(manual, RUN_SAVE_MANUAL_KEY).ok) throw new Error('手动对局存档写入失败');
-  if (!auto && hasLS()) { try { localStorage.removeItem(RUN_SAVE_KEY); } catch (e) { /* ignore */ } }
-  if (!manual && hasLS()) { try { localStorage.removeItem(RUN_SAVE_MANUAL_KEY); } catch (e) { /* ignore */ } }
+  if (!auto) clearRun(RUN_SAVE_KEY);
+  if (!manual) clearRun(RUN_SAVE_MANUAL_KEY);
   const store = saveStore(parsed.album);
   saveCodex(parsed.codex);
   saveReincarnate(parsed.reincarnate);

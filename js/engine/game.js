@@ -4,6 +4,7 @@
  */
 import * as R from './rules.js?v=20260831firstrun1';
 import { createBattleDice, diceProfile } from './battle-dice.js';
+import { createRunRandom } from './run-random.js';
 import * as Album from './album.js';
 import * as Codex from './codex.js';
 import { Reincarnate, REINCARNATE_KEY } from './reincarnate.js?v=20260831firstrun1';
@@ -19,6 +20,7 @@ export { Reincarnate, REINCARNATE_KEY } from './reincarnate.js?v=20260831firstru
 export const PASSIVE_MAX = 8;
 export const ACTIVE_MAX = 4;
 export const TURN_LIMIT = 84;
+let runSerial = 0;
 
 /**
  * 殿试跨场适应状态键：殿试三场视作同一「考官席」互通声气地跨场适应，
@@ -104,7 +106,7 @@ export function schoolStartPreview(cfg, school, {tutorial=false, store=Album.loa
 }
 
 export class Game {
-  constructor(cfg, ui, rand = Math.random) {
+  constructor(cfg, ui, rand = createRunRandom()) {
     this.cfg = cfg || {};
     this.cfg.numericVersion = Number(this.cfg.numericVersion) || Number(this.cfg.attrs && this.cfg.attrs.numericVersion) || 1;
     normalizeNumericRates(this.cfg);
@@ -893,6 +895,7 @@ export class Game {
     const playerName = (opts.name != null ? String(opts.name).trim().slice(0, 12) : '') || '';
 
     this.s = {
+      runId: [Date.now().toString(36), (++runSerial).toString(36), this.rand.snapshot?.().seed ?? 'custom'].join('-'),
       numericVersion: this.cfg.numericVersion,
       school,
       // 运行类型：tutorial=true 为入门卷教学局——强制开启教学提示、写独立存档槽、不提交跨局进度。
@@ -1176,6 +1179,11 @@ export class Game {
   rehydrate() {
     const s = this.s;
     if (!s) return;
+    if (s.randomState) {
+      this.rand = createRunRandom(s.randomState.seed).restore(s.randomState);
+      delete s.randomState;
+    }
+    this.masteryLevel = s.masteryLevel = Math.min(Album.MASTERY_LEVELS, Math.max(1, Math.floor(Number(s.masteryLevel) || 1)));
     this.ensureAbilityState();
     this.ensurePoetryState();
     s.synergies = this.synergySet().map(sy => ({ id: sy.id, name: sy.name, desc: sy.desc, members: sy.members }));
@@ -1803,6 +1811,21 @@ export class Game {
 
   /* ==================================================== 回合主循环 */
   async playTurn() {
+    if (!this.s || this.s.over || this.turnInProgress) return;
+    if (this.turnInterrupted) throw new Error('请先从上一完整回合恢复');
+    this.turnInProgress = true;
+    try {
+      await this.resolveTurn();
+    } catch (err) {
+      this.turnInterrupted = true;
+      throw err;
+    } finally {
+      this.turnInProgress = false;
+    }
+    if (!this.s.over) this.onSavePoint?.(this.s);
+  }
+
+  async resolveTurn() {
     const s = this.s;
     if (s.over) return;
 
@@ -1852,17 +1875,15 @@ export class Game {
       await this.resolveCell();
       if (s.over) return;
       const remain = Math.max(0, Number(movement.remainingSteps) || 0);
-      if (!remain) { this.ui.onState(s); this.onSavePoint?.(s); return; }
+      if (!remain) { this.ui.onState(s); return; }
       movement = await this.moveSteps(remain);
       if (s.over) return;
     }
 
     const arrived = typeof movement === 'string' ? movement : movement?.arrived;
-    if (arrived === 'palace') { await this.runPalace(); this.onSavePoint?.(s); return; }
+    if (arrived === 'palace') { await this.runPalace(); return; }
     await this.resolveCell();
     this.ui.onState(s);
-    // 安全保存点：回合内所有状态结算（含弹窗交互）都已完成，此时序列化是稳定快照
-    this.onSavePoint?.(s);
   }
 
   tickSky() {

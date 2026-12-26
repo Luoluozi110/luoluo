@@ -1,5 +1,6 @@
 <view class="board-page">
   <view wx:if="{{!summary}}" class="hud">
+    <view wx:if="{{saveWarning}}" class="hud__warning">{{saveWarning}}</view>
     <view class="hud__top">
       <text class="hud__title">{{vm.schoolName}} · 第 {{vm.lap}} 圈</text>
       <view class="hud__tools" bindtap="toggleSfx">音效{{sfxMuted ? '关' : '开'}}</view>

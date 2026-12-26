@@ -66,6 +66,7 @@ Page({
     resumed: false,
     sfxMuted: false,
     talents: null,
+    saveWarning: '',
   },
 
   onLoad(query) {
@@ -85,7 +86,7 @@ Page({
     if (wantContinue) {
       const resumed = resumeGame({ sink });
       if (resumed.ok) {
-        this.game = resumed.game;
+        this.attachGame(resumed.game);
         this.setData({ vm: project(resumed.game), resumed: true });
         wx.showToast({ title: `已续读第 ${resumed.turn} 回合`, icon: 'none' });
         return;
@@ -111,8 +112,8 @@ Page({
 
     try {
       const { game } = startGame({ schoolId, playerName, loadout, sink });
-      this.game = game;
-      saveCurrentRun(game);
+      this.attachGame(game);
+      this.persistRun();
       this.setData({ vm: project(game), loadoutNames: loadout.map((c) => c.name) });
     } catch (err) {
       console.error('[game] 开局失败', err);
@@ -153,6 +154,22 @@ Page({
     if (!result.ok) return;
     this.feedback?.play('talent');
     this.setData({vm:project(this.game),talents:null,toast:'文心已升至 '+result.level+' 级'});
+  },
+
+  attachGame(game) {
+    this.game = game;
+    game.onForceSave = () => {
+      if (this.game === game && !game.turnInProgress) this.persistRun();
+    };
+  },
+
+  persistRun() {
+    if (this.disposed || !this.game || this.game.s.over) return;
+    const r = saveCurrentRun(this.game);
+    if (r.reason === 'pending-turn') return;
+    const saveWarning = !r.ok ? '进度未保存，已保留上一个存档点'
+      : r.where !== 'local' ? '存储空间不足或不可用，退出小程序可能丢失本次进度' : '';
+    if (saveWarning !== this.data.saveWarning) this.setData({saveWarning});
   },
 
   onUnload() {
@@ -413,7 +430,7 @@ Page({
       return;
     }
     this.game.ui.dispose();
-    this.game = resumed.game;
+    this.attachGame(resumed.game);
     this.setData({failed:false, vm:project(this.game)});
   },
 
@@ -426,7 +443,7 @@ Page({
         const decisions = this.requestsSeen || 0;
         await playTurn(this.game);
         if (!this.game) return;
-        if (!this.game.s.over) saveCurrentRun(this.game);
+        if (!this.game.s.over) this.persistRun();
         if ((this.requestsSeen || 0) !== decisions) break;
         await sleep(0);
       }
@@ -444,9 +461,7 @@ Page({
       toast: this.pendingToast,
     });
     this.pendingToast = '';
-    // 回合是天然的存档点。引擎已在关键节点调 onForceSave，这里再兜一次，
-    // 保证「下一步」之后的状态一定落过盘。
-    saveCurrentRun(this.game);
+    if (!this.data.running) this.persistRun();
   },
 
   submitScore(summary) {
