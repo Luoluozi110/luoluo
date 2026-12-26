@@ -21,9 +21,10 @@ assert.ok(!/Promise\.all\(FILES[\s\S]{0,200}Object\.fromEntries\([\s\S]{0,200}Pr
 // 2) 首屏立即显示菜单：开启局必要 UI 前不阻塞等待云端同步。
 assert.match(app, /await prepareCloudConfig\(\)/, 'boot 先走云端配置准备（缓存优先）');
 assert.match(app, /buildMenu\(\)/, 'boot 内立即构建主菜单');
-assert.match(app, /openSchoolScreen\(\{ resync: false \}\)/, 'boot 内立即打开选流派屏，且不做首次重复重同步');
-assert.ok(app.indexOf('readCloudCache(cloudConfigUrl)') > -1 && app.indexOf('applyCloudProject') > -1 && app.indexOf('fetchCloudConfig(cloudConfigUrl') > -1,
-  'prepareCloudConfig 先采用本机缓存、再后台限时刷新');
+assert.match(app, /buildMenu\(\);\s*openMainMenu\(\{ resync: false \}\);/, 'boot 内立即打开独立主菜单，且不做首次重复重同步');
+assert.match(app, /readCloudCache\(cloudConfigUrl\)[\s\S]*applyCloudProject\(cloudConfigUrl, cached[\s\S]*refreshCloud\(!!cached\)/,
+  '准备阶段先应用缓存、再后台刷新');
+assert.match(app, /cloudSyncPromise = fetchCloudConfig\(url,/, '保存真实刷新 Promise 供进局等待');
 assert.ok(app.includes("const requestUrl = `${url}${sep}_wb=${Date.now()}`"),
   '云端配置请求带时间戳，绕过 GitHub Raw/CDN 旧响应');
 assert.ok(/const res = await fetch\(requestUrl,[\s\S]{0,120}cache:\s*'no-store'/.test(app),
@@ -39,15 +40,12 @@ assert.ok(!waitCloudBody.includes('Promise.race'), '首局不再以 600ms 竞速
 assert.match(app, /if \(!board\) board = new BoardView\(cfg/, '首次进局时构建棋盘');
 assert.match(app, /else if \(board\.cfg !== cfg\) board\.rebuild\(cfg, null\)/, '配置改变后在新局/读档边界原子重建棋盘，避免 Game 与 BoardView 拆分');
 // startGame 签名须为 async，且函数体先于他用调用 await ensureGameUi()。
-const startIdx = app.indexOf('async function startGame(');
-assert.ok(startIdx > -1, 'startGame 声明为 async 函数');
-const startTail = app.slice(startIdx, startIdx + 140);
-assert.ok(startTail.includes('async function startGame(') && startTail.includes('await ensureGameUi()'),
-  'startGame 先等待棋盘/云端就绪');
-// loadGame（继续上局）开头先补齐棋盘/HUD。
-const loadIdx = app.indexOf('async function loadGame()');
-assert.ok(loadIdx > -1 && app.slice(loadIdx, loadIdx + 140).includes('await ensureGameUi()'),
-  'loadGame（继续上局）先补齐棋盘/HUD');
+for (const [name, next] of [['startGame', 'new Game('], ['loadGame', 'loadBestRun(']]) {
+  const start = app.indexOf('async function ' + name + '(');
+  const body = app.slice(start, app.indexOf('\n}',start));
+  assert.ok(start !== -1 && body.indexOf('await ensureGameUi()') >= 0
+    && body.indexOf('await ensureGameUi()') < body.indexOf(next), name + ' 先等云端再使用配置');
+}
 
 // 4) 主菜单返回时后台静默重同步，避免重复请求且不阻塞。
 assert.match(app, /function maybeResyncCloud\(\)\s*\{[^;]*if \(!cloudConfigUrl \|\| cloudSyncRunning\) return/, 'maybeResyncCloud 有进行中同步时不再重复发起');

@@ -3,7 +3,7 @@
  * 并实现 game.js 所需的 ui 适配器接口，
  * 串起「选流派 → 装配名篇 → 对局 → 新解锁 → 结算」全流程。
  */
-import { loadConfig, configSource, applyProjectOverride, loadCloudUrl } from '../engine/config.js?v=20260904pairbonds1';
+import { loadConfig, configSource, applyProjectOverride, loadCloudUrl, CONTENT_KEYS } from '../engine/config.js?v=20260904pairbonds1';
 import { Game, schoolStartPreview } from '../engine/game.js?v=20260903wenxinbonds2';
 import { BoardView } from './board.js?v=20260831firstrun1';
 import { Hud, radarSVG } from './hud.js?v=20260903wenxinbonds2';
@@ -49,12 +49,14 @@ let game = null;
 let rolling = false;
 let menuEl = null;
 let menuOv = null;
-let customConfigActive = false;
 let cloudConfigUrl = '';     // 云端配置地址（部署级 cloud.json 或本机 localStorage 覆盖）
-let cloudConfigActive = false;
 let cloudSyncPromise = Promise.resolve(null);
 let cloudSyncRunning = false;
 let cloudSyncNotice = '';
+let cloudFailure = '';
+let queuedConfig = null;
+let inRun = false;
+let syncRevision = 0;
 let leaderboardInitPromise = null;
 
 // 云端工程配置须兼顾“编辑器发布后可更新”与“弱网不拖住首屏”。
@@ -120,7 +122,8 @@ async function boot() {
  * 复现地图编辑器覆盖，同时菜单首屏不受云端请求拖延。
  */
 async function ensureGameUi() {
-  await waitForCloudBeforeGame();   // 同步 Promise 不忙时立即通过
+  await waitForCloudBeforeGame();
+  activateQueuedConfig();
   // 云端/本机工程覆盖可以替换 board；已有棋盘必须同源重建，不能让 Game 与 BoardView 各持一份地图。
   if (!board) board = new BoardView(cfg, $('#scene'));
   // ensureGameUi 只在“新局 / 读档”边界调用；此时允许原子重建，保证引擎和棋盘使用同一份 cfg。
@@ -172,6 +175,8 @@ function stageFromProgress(p) {
 
 /* ---------------------------------------------------- 游戏前主菜单 */
 function prepareFrontScreen(opts = {}) {
+  inRun = false;
+  activateQueuedConfig();
   if (opts.resync !== false) maybeResyncCloud();
   showMenuButton(false);
   setScene('idle');
@@ -347,6 +352,7 @@ function openMainSettings() {
     return `
       <div class="modal paper compact-modal main-menu-modal" role="dialog" aria-modal="true" aria-labelledby="mainSettingsTitle">
         <div class="mtitle"><h2 id="mainSettingsTitle">设 置</h2></div>
+        <p data-config-status role="status">${esc(configSummary())}</p>
         <div class="menu-list">
           <button class="btn btn-ink menu-item" data-setting-audio aria-pressed="${muted ? 'false' : 'true'}">音效：${muted ? '关闭' : '开启'}</button>
           <button class="btn btn-ink menu-item" data-setting-quality>画质：${quality === 'low' ? '省电档' : '高画质'}</button>
@@ -605,6 +611,7 @@ async function startGame(schoolId, loadout, playerName, opts = {}) {
   board.clearHint();
   board.cellEls.forEach(e => e.classList.remove('active'));
 
+  inRun = true;
   game = new Game(cfg, makeUi(), Math.random);
   wireGameSaves(game);
   // 教学局：图鉴（对手/文心/天象）全部静默，演练不污染正式收集。
@@ -989,39 +996,77 @@ async function fetchCloudConfig(url, opts = {}) {
   }
 }
 
-function composeProjects() {
+function composeProjects(cloud = cloudProject, custom = customProject) {
   let next = cloudBaseCfg || cfg;
-  if (cloudProject) next = applyProjectOverride(next, cloudProject, { requireType: true });
-  if (customProject) next = applyProjectOverride(next, customProject, { requireType: true });
+  if (cloud) next = applyProjectOverride(next, cloud, { requireType: true });
+  if (custom) next = applyProjectOverride(next, custom, { requireType: true });
   return next;
 }
 
-function refreshConfigBoundUi() {
+// 验证整条覆盖链再落盘，失败时让上一份内容保持可用。棋局中只排队到下一局。
+function selectProjects(cloud, custom, persist) {
+  const next = composeProjects(cloud, custom);
+  persist?.();
+  cloudProject = cloud;
+  customProject = custom;
+  queuedConfig = next;
+  if (!inRun) activateQueuedConfig();
+  updateConfigStatus();
+}
+
+function activateQueuedConfig() {
+  if (!queuedConfig) return;
+  cfg = queuedConfig;
+  queuedConfig = null;
   if (modals) modals.cfg = cfg;
   if (albumUI) albumUI.cards = cfg.album || [];
   if (codexUI) codexUI.cfg = cfg;
-  // 正在对局时不热重建棋盘，避免中途跳画面；返回菜单后 ensureGameUi 会以同一份 cfg 重建。
+  if (contentTestUI) contentTestUI.cfg = cfg;
+  if (hud && cfg.inspiration?.lowWarning) hud.lowWarning = cfg.inspiration.lowWarning;
+  updateConfigStatus();
 }
 
-/** 合并一份已验证的云端工程配置，并将它缓存给下一次首屏。 */
+function configSummary() {
+  const version = p => Number.isSafeInteger(p?._version) ? ' v' + p._version : '补丁';
+  const sources = [cloudProject ? '云端' + version(cloudProject) : '内置内容'];
+  if (customProject) sources.push('自定义' + version(customProject));
+  if (queuedConfig) sources.push('下局生效');
+  sources.push('数值 v' + (queuedConfig || cfg).numericVersion);
+  return sources.join(' · ') + (cloudFailure ? '。' + cloudFailure : '');
+}
+
+function updateConfigStatus() {
+  document.querySelectorAll('[data-config-status]').forEach(el => { el.textContent = configSummary(); });
+}
+
+function rejectCloud(reason) {
+  cloudFailure = '沿用上次有效配置。' + String(reason).slice(0, 140);
+  cloudSyncNotice = configSummary();
+  updateConfigStatus();
+  return false;
+}
+
 function applyCloudProject(url, project, notice) {
-  if (!isRingProject(project)) {
-    cloudSyncNotice = '已忽略阶段门或路线映射不完整的云端地图，继续使用正式三圈地图';
-    return false;
-  }
-  const previous = cloudProject;
-  cloudProject = project;
-  try { cfg = composeProjects(); }
-  catch (error) {
-    cloudProject = previous;
-    cloudSyncNotice = `已忽略不符合配置契约的云端工程：${error.message || error}`;
-    return false;
-  }
-  cloudConfigActive = true;
+  if (!isRingProject(project)) return rejectCloud('阶段门或路线映射不完整');
+  try { selectProjects(project, customProject); }
+  catch (error) { return rejectCloud(error.message || error); }
+  cloudFailure = '';
   writeCloudCache(url, project);
-  refreshConfigBoundUi();
+  updateConfigStatus();
   if (notice) cloudSyncNotice = notice;
   return true;
+}
+
+function refreshCloud(cached = false) {
+  const revision = ++syncRevision;
+  const url = cloudConfigUrl;
+  cloudSyncRunning = true;
+  cloudSyncPromise = fetchCloudConfig(url, { silent: true }).then(project => {
+    if (revision !== syncRevision) return null;
+    if (!project) { rejectCloud('云端请求失败或超时'); return null; }
+    const notice = cached ? '云端配置已刷新，下一局将使用最新内容' : '已从云端同步最新配置';
+    return applyCloudProject(url, project, notice) ? project : null;
+  }).finally(() => { if (revision === syncRevision) cloudSyncRunning = false; });
 }
 
 /**
@@ -1039,28 +1084,19 @@ async function prepareCloudConfig() {
   if (cached) {
     applyCloudProject(cloudConfigUrl, cached, '已使用本机缓存的云端配置，并在后台检查更新');
   }
-  cloudSyncRunning = true;
-  cloudSyncPromise = fetchCloudConfig(cloudConfigUrl, { silent: true }).then(project => {
-    if (!project) return null;
-    applyCloudProject(cloudConfigUrl, project, cached ? '云端配置已刷新，下一局将使用最新内容' : '已从云端同步最新配置');
-    return project;
-  }).finally(() => { cloudSyncRunning = false; });
+  refreshCloud(!!cached);
 }
 
 function announceCloudSync() {
-  if (!cloudSyncNotice) return;
-  if (hud) hud.toast(cloudSyncNotice);
+  if (!cloudSyncNotice || !hud) return;
+  hud.toast(cloudSyncNotice);
   cloudSyncNotice = '';
 }
 
 /** 返回主菜单时静默拉取；有进行中的棋盘时不热替换地图，避免画面与规则配置脱节。 */
 function maybeResyncCloud() {
   if (!cloudConfigUrl || cloudSyncRunning) return;
-  cloudSyncRunning = true;
-  cloudSyncPromise = fetchCloudConfig(cloudConfigUrl, { silent: true }).then(project => {
-    if (project) applyCloudProject(cloudConfigUrl, project, '云端配置已刷新，下一局将使用最新内容');
-    return project;
-  }).finally(() => { cloudSyncRunning = false; });
+  refreshCloud(true);
 }
 
 /** 第一次进入对局：缓存配置先用于菜单，但真正开局前必须等本次云端刷新收尾。
@@ -1108,6 +1144,7 @@ function openCustomConfig() {
         即可让<b>当前浏览器里的游戏</b>立即使用你改过的题库 / 奇遇 / 文心 / NPC / 相性——<b>无需重新部署</b>。<br/>
         配置仅存于本机（刷新仍生效）；点「恢复默认配置」可清除。
       </div>
+      <p data-config-status role="status">${esc(configSummary())}</p>
       <textarea id="cfgTA" class="cfg-ta" placeholder="在此粘贴 feihua-content.json 的内容…"></textarea>
       <div class="modal-actions" style="margin-top:12px">
         <label class="btn" style="cursor:pointer">上传文件<input type="file" id="cfgFile" accept=".json,application/json" style="display:none"/></label>
@@ -1143,8 +1180,8 @@ function openCustomConfig() {
   const setCloudMsg = (t, bad) => { const m = ov.querySelector('#cloudMsg'); m.textContent = t; m.style.color = bad ? 'var(--bad)' : 'var(--mo-2)'; };
   ov.querySelector('#cfgClose').addEventListener('click', () => modals.close(ov));
   ov.querySelector('#cfgReset').addEventListener('click', () => {
-    localStorage.removeItem('feihua_custom_config');
-    customProject = null; customConfigActive = false; cfg = composeProjects(); refreshConfigBoundUi();
+    try { selectProjects(cloudProject, null, () => localStorage.removeItem('feihua_custom_config')); }
+    catch (err) { setMsg(err.message, true); return; }
     modals.close(ov); hud.toast('已恢复默认配置');
   });
   ov.querySelector('#cfgApply').addEventListener('click', () => {
@@ -1152,18 +1189,17 @@ function openCustomConfig() {
     try { obj = JSON.parse(ta.value); }
     catch (err) { setMsg('JSON 解析失败：' + err.message, true); return; }
     const proj = (obj && typeof obj === 'object') ? obj : null;
-    const keys = ['questions', 'events', 'talents', 'talent-upgrade', 'npcs', 'affinity', 'synergies', 'board', 'sky', 'album'].filter(k => proj && proj[k] !== undefined);
+    const keys = CONTENT_KEYS.filter(k => proj && proj[k] !== undefined);
     if (!keys.length) { setMsg('文件中未找到 questions / events / talents / talent-upgrade / npcs / affinity / synergies / board / sky / album 任一键。', true); return; }
     if (!isRingProject(proj)) {
       setMsg('地图配置缺少三圈阶段门或路线映射，已拒绝载入；请从最新版内容编辑器重新导出。', true);
       return;
     }
     const migrated = migrateLegacyOfficialDiceTalents(proj);
-    try { customProject = migrated.project; cfg = composeProjects(); }
-    catch (err) { setMsg('合并失败：' + err.message, true); return; }
-    refreshConfigBoundUi();
-    localStorage.setItem('feihua_custom_config', JSON.stringify(migrated.project));
-    customConfigActive = true;
+    try {
+      selectProjects(cloudProject, migrated.project, () =>
+        localStorage.setItem('feihua_custom_config', JSON.stringify(migrated.project)));
+    } catch (err) { setMsg('合并或保存失败。' + err.message, true); return; }
     modals.close(ov);
     const notice = migrated.migrated.length ? `；已迁移旧版官方文心：${migrated.migrated.join('、')}` : '';
     hud.toast(`已载入自定义配置（${keys.join('/')}），下一局起生效${notice}`);
@@ -1173,23 +1209,33 @@ function openCustomConfig() {
     const url = ov.querySelector('#cloudUrlInput').value.trim();
     if (!url) { setCloudMsg('请先填入云端地址。', true); return; }
     setCloudMsg('正在同步…');
+    const revision = ++syncRevision;
+    cloudSyncRunning = false;
     const proj = await fetchCloudConfig(url);
+    if (revision !== syncRevision || !ov.isConnected) return;
     if (!proj) { setCloudMsg('拉取失败，请检查地址或网络。', true); return; }
     if (!isRingProject(proj)) {
       setCloudMsg('地图配置缺少三圈阶段门或路线映射，未保存该云端地址。', true);
       return;
     }
-    try { cloudProject = proj; cfg = composeProjects(); }
-    catch (err) { setCloudMsg('合并失败：' + err.message, true); return; }
-    refreshConfigBoundUi();
-    localStorage.setItem('feihua_cloud_config_url', url);
-    cloudConfigUrl = url; cloudConfigActive = true;
-    setCloudMsg('已同步并保存云端地址，所有玩家启动即生效。');
+    try {
+      selectProjects(proj, customProject, () => localStorage.setItem('feihua_cloud_config_url', url));
+    } catch (err) { setCloudMsg('合并或保存失败。' + err.message, true); return; }
+    cloudConfigUrl = url;
+    cloudFailure = '';
+    writeCloudCache(url, proj);
+    updateConfigStatus();
+    setCloudMsg('已在本机保存云端地址，下局生效。');
     hud.toast('云端配置已同步');
   });
   ov.querySelector('#cloudClear').addEventListener('click', () => {
-    localStorage.removeItem('feihua_cloud_config_url');
-    cloudProject = null; cloudConfigUrl = ''; cloudConfigActive = false; cfg = composeProjects(); refreshConfigBoundUi();
+    try { selectProjects(null, customProject, () => localStorage.removeItem('feihua_cloud_config_url')); }
+    catch (err) { setCloudMsg(err.message, true); return; }
+    ++syncRevision;
+    cloudSyncRunning = false;
+    cloudConfigUrl = '';
+    cloudFailure = '';
+    updateConfigStatus();
     ov.querySelector('#cloudUrlInput').value = '';
     setCloudMsg('已清除云端同步地址。');
   });
@@ -1226,6 +1272,7 @@ async function loadGame(opts = {}) {
     return;
   }
   // 用存档重建一局，再覆盖运行时状态并重建派生引用
+  inRun = true;
   game = new Game(cfg, makeUi(), Math.random);
   wireGameSaves(game);
   game.onVictory = (nm, sc) => Leaderboard.submit(nm, sc).catch(() => {});   // 通关 → 提交云端排行榜
@@ -1461,14 +1508,13 @@ async function showResult(sum) {
         const project = JSON.parse(raw);
         if (isRingProject(project)) {
           const migrated = migrateLegacyOfficialDiceTalents(project);
-          customProject = migrated.project;
-          cfg = composeProjects();
-          customConfigActive = true;
-          if (migrated.migrated.length) localStorage.setItem('feihua_custom_config', JSON.stringify(migrated.project));
+          selectProjects(null, migrated.project, () => {
+            if (migrated.migrated.length) localStorage.setItem('feihua_custom_config', JSON.stringify(migrated.project));
+          });
         }
         else localStorage.removeItem('feihua_custom_config');
       }
-    } catch (_) { customProject = null; customConfigActive = false; }
+    } catch (err) { cloudSyncNotice = '已忽略本机自定义工程。' + err.message; }
   } catch (e) {
     document.body.innerHTML =
       `<div style="color:#f6f0e2;font-family:var(--font-kai);padding:40px;line-height:1.9">

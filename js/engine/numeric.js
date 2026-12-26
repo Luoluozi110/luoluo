@@ -172,7 +172,7 @@ export function normalizeNumericRates(config) {
     }
   }
   for (const tier of (config.npcs || [])) normalizeNpcTier(tier);
-  for (const route of Object.values((config['sidequest-npcs'] || {}).routes || {})) normalizeNpcTier({ npcs: Object.values(route && route.npcs || {}) });
+  // 支线机制已包含在整棵 routes 树内，二次遍历会把 300 bp 再缩小一万倍。
   normalizeNpcRates(config['sidequest-npcs']);
   normalizeNpcRates(config['npc-mechanics']);
   const npcBudget = config['npc-mechanics'] && config['npc-mechanics'].budget;

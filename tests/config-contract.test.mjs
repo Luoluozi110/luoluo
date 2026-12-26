@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { validateConfig, validateProject, applyProjectOverride, normalizeConfig } from '../js/engine/config.js';
 
-const names = ['attrs','inspiration','board','questions','events','talents','schools','affinity','npcs','sky','grades','album','synergies','npc-mechanics','talent-upgrade','narrative','sidequest-talents'];
+const names = ['attrs','inspiration','board','questions','events','talents','schools','affinity','npcs','sky','grades','album','synergies','npc-mechanics','talent-upgrade','narrative','sidequests','sidequest-talents'];
 const raw = {};
 for (const name of names) raw[name] = JSON.parse(readFileSync(new URL(`../config/${name}.json`, import.meta.url), 'utf8'));
 
@@ -93,14 +93,14 @@ const normalized = normalizeConfig(clone(raw));
 const legacyPatch = { _type: 'feihua-content', questions: raw.questions.slice(0, 2) };
 assert.throws(
   () => applyProjectOverride(normalized, legacyPatch, { requireType: true }),
-  /数值 v1/
+  /数值版本不匹配.*工程 1/
 );
-const patch = { _type: 'feihua-content', numericVersion: 2, questions: raw.questions.slice(0, 2) };
+const patch = { _type: 'feihua-content', numericVersion: raw.attrs.numericVersion, questions: raw.questions.slice(0, 2) };
 assert.equal(validateProject(patch, { requireComplete: false }).ok, true);
 const merged = applyProjectOverride(normalized, patch, { requireType: true });
 assert.equal(merged.questions.length, 2);
 
-const oldNpcProject = { _type: 'feihua-content', numericVersion: 2, npcs: clone(raw.npcs) };
+const oldNpcProject = { _type: 'feihua-content', numericVersion: raw.attrs.numericVersion, npcs: clone(raw.npcs) };
 const oldKang = oldNpcProject.npcs.find(tier => tier.id === 'zhukaoguan').npcs.find(npc => npc.name === '康尔玉');
 oldKang.id = '';
 const migratedNpcs = applyProjectOverride(normalized, oldNpcProject, { requireType: true });
@@ -112,7 +112,7 @@ const cloudBoard = clone(raw.board);
 delete cloudBoard.hiddenFinalRing;
 const mergedWithoutSecretRing = applyProjectOverride(normalized, {
   _type: 'feihua-content',
-  numericVersion: 2,
+  numericVersion: raw.attrs.numericVersion,
   board: cloudBoard
 }, { requireType: true });
 assert.ok(mergedWithoutSecretRing.board.hiddenFinalRing, '云端旧棋盘缺少隐藏终圈时应保留本地配置');

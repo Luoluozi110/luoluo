@@ -52,15 +52,15 @@ export function normalizeNpcIds(cfg) {
   return cfg;
 }
 
-function cloneProjectNpcData(project) {
-  if (!project || !Array.isArray(project.npcs)) return project;
-  return {
-    ...project,
-    npcs: project.npcs.map(tier => tier && typeof tier === 'object'
-      ? { ...tier, npcs: Array.isArray(tier.npcs) ? tier.npcs.map(npc => npc && typeof npc === 'object' ? { ...npc } : npc) : tier.npcs }
-      : tier)
-  };
-}
+// 运行时会生成 Map、合入限定文心并将 bp 转成比率。为每个活跃版本保留独立的
+// 原始 JSON 快照，后续补丁只在存储单位上校验、合并，旧对局释放后快照可一同回收。
+const storedConfigs = new WeakMap();
+const copyJson = value => JSON.parse(JSON.stringify(value));
+export const CONTENT_KEYS = Object.freeze([
+  'questions', 'events', 'talents', 'talent-upgrade', 'npcs', 'affinity', 'synergies',
+  'board', 'npc-mechanics', 'sky', 'album', 'schools', 'grades', 'narrative',
+  'sidequests', 'sidequest-npcs', 'sidequest-talents'
+]);
 
 export const configSource = {};   // { attrs: 'config' | 'config-dev' }
 
@@ -123,24 +123,27 @@ export async function loadCloudUrl() {
  */
 export function applyProjectOverride(baseCfg, project, options = {}) {
   if (!project || typeof project !== 'object') return baseCfg;
-  project = normalizeNpcIds(cloneProjectNpcData(project));
+  project = normalizeNpcIds(copyJson(project));
+  const next = copyJson(storedConfigs.get(baseCfg) || baseCfg);
+  const source = { ...next };
   // 引擎内部与测试可直接传配置补丁（无工程包装层）；外部编辑器发布仍由 assertProject 默认严格校验 _type。
-  CONTRACT.assertProject(project, { requireComplete: false, requireType: !!options.requireType });
+  if (options.requireType && project._type !== 'feihua-content') {
+    CONTRACT.assertProject(project, { requireComplete: false, requireType: true });
+  }
   const baseNumericVersion = Number(baseCfg && baseCfg.numericVersion) || Number(baseCfg && baseCfg.attrs && baseCfg.attrs.numericVersion) || 1;
-  const projectNumericVersion = Number(project.numericVersion) || 1;
+  const projectNumericVersion = project.numericVersion == null && !options.requireType && !project._type
+    ? baseNumericVersion : Number(project.numericVersion) || 1;
   if (baseNumericVersion !== projectNumericVersion) {
     throw new Error(`数值版本不匹配（游戏 ${baseNumericVersion} / 工程 ${projectNumericVersion}），请使用同版本编辑器工程。`);
   }
-  // 覆盖片段先各自归一化，再合并；避免给已归一化的本地层再次除以 10000。
-  normalizeNumericRates(project);
-  const next = Object.assign({}, baseCfg);
-  for (const key of ['questions', 'events', 'talents', 'talent-upgrade', 'npcs', 'affinity', 'synergies', 'board', 'npc-mechanics', 'sky', 'album', 'schools', 'grades', 'narrative', 'sidequests', 'sidequest-npcs', 'sidequest-talents']) {
-    if (project[key] !== undefined && project[key] !== null) next[key] = project[key];
+  CONTRACT.assertProject({ ...project, numericVersion: baseNumericVersion }, { requireComplete: false, requireType: !!options.requireType });
+  for (const key of CONTENT_KEYS) {
+    if (project[key] != null) next[key] = project[key];
   }
   // 旧云端工程可能已有支线路线、却尚未携带 presentation。展示文案属于运行时玩法契约，
   // 按 routeId 从本地配置补回；云端已显式提供的新文案仍优先，且不同路线绝不互相借用。
-  if (project.sidequests && Array.isArray(project.sidequests.routes) && baseCfg.sidequests && Array.isArray(baseCfg.sidequests.routes)) {
-    const localRoutes = new Map(baseCfg.sidequests.routes.filter(route => route && route.id).map(route => [route.id, route]));
+  if (project.sidequests && Array.isArray(project.sidequests.routes) && source.sidequests && Array.isArray(source.sidequests.routes)) {
+    const localRoutes = new Map(source.sidequests.routes.filter(route => route && route.id).map(route => [route.id, route]));
     next.sidequests = {
       ...project.sidequests,
       routes: project.sidequests.routes.map(route => {
@@ -152,15 +155,14 @@ export function applyProjectOverride(baseCfg, project, options = {}) {
     };
   }
   // 内容编辑器的棋盘工程只描述主路线；隐藏终圈属于玩法契约，旧工程未携带时不得把本地配置抹掉。
-  if (project.board && !project.board.hiddenFinalRing && baseCfg.board && baseCfg.board.hiddenFinalRing) {
-    next.board = { ...next.board, hiddenFinalRing: baseCfg.board.hiddenFinalRing };
+  if (project.board && !project.board.hiddenFinalRing && source.board && source.board.hiddenFinalRing) {
+    next.board = { ...next.board, hiddenFinalRing: source.board.hiddenFinalRing };
   }
   // 旧云端工程没有终局成卷模板时，保留随版本发布的本地模板；已有新模板则整体采用云端内容。
-  if (project.narrative && !project.narrative.endScroll && baseCfg.narrative && baseCfg.narrative.endScroll) {
-    next.narrative = { ...next.narrative, endScroll: baseCfg.narrative.endScroll };
+  if (project.narrative && !project.narrative.endScroll && source.narrative && source.narrative.endScroll) {
+    next.narrative = { ...next.narrative, endScroll: source.narrative.endScroll };
   }
   CONTRACT.assertConfig(next);
-  if (baseCfg.__numericRatesNormalized) Object.defineProperty(next, '__numericRatesNormalized', { value: true, configurable: true });
   return normalizeConfig(next);
 }
 
@@ -169,7 +171,9 @@ export const validateProject = CONTRACT.validateProject;
 
 /** 归一化：补齐派生结构，容忍内容方省略可选字段 */
 export function normalizeConfig(cfg) {
+  if (storedConfigs.has(cfg)) return cfg;
   normalizeNpcIds(cfg);
+  const source = copyJson(cfg);
   cfg.numericVersion = Number(cfg.numericVersion) || Number(cfg.attrs && cfg.attrs.numericVersion) || 1;
   normalizeNumericRates(cfg);
   const board = cfg.board;
@@ -289,5 +293,6 @@ export function normalizeConfig(cfg) {
   m.weaknessTemplates = m.weaknessTemplates || {};
   m.intentTemplates = m.intentTemplates || {};
   m.budget = m.budget || {};
+  storedConfigs.set(cfg, source);
   return cfg;
 }
