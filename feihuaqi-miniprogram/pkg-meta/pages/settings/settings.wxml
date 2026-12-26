@@ -1,4 +1,23 @@
 <view class="ph">
   <view class="ph__title">设置</view>
-  <view class="ph__hint">页面待实装</view>
+  <view class="ph__hint">偏好会自动保存在本机，对局内也可随时开关音效。</view>
+
+  <view class="ph__card">
+    <view class="ph__row">
+      <view>
+        <view class="ph__label">对局音效</view>
+        <view class="ph__sub">{{sfxMuted ? '已静音（落子、破招与结算不发声）' : '已开启（落子、破招与结算播放短音）'}}</view>
+      </view>
+      <view class="fh-btn" bindtap="toggleSfx">{{sfxMuted ? '开启音效' : '关闭音效'}}</view>
+    </view>
+  </view>
+
+  <view class="ph__card">
+    <view class="ph__label">本机存档状态</view>
+    <view class="ph__sub">{{hasRun ? '有一局未完成的对局，可在主菜单点「继续上局」恢复。' : '当前没有未完成的对局。'}}</view>
+  </view>
+
+  <view class="ph__actions">
+    <view class="fh-btn fh-btn--primary" bindtap="back">返回主菜单</view>
+  </view>
 </view>

@@ -35,6 +35,7 @@
 #routePeek .route-options [data-kind="gate"] { border:2px solid #a77534; color:#7b4517; }
 #routePeek .route-options [aria-pressed="true"] { background:#1c5a53; border-color:#1c5a53; color:#fff6db; }
 .route-detail { border-top:1px dashed #b0966e; margin-top:8px; padding:8px 3px 0; overflow-wrap:anywhere; }
+.route-peek-target { filter:drop-shadow(0 0 8px #1c5a53) drop-shadow(0 0 3px #fff9e6); }
 #hud #sideQuestSeal:not([hidden]) { position:absolute; right:calc(24px + var(--safe-right)); bottom:calc(188px + var(--safe-bottom)); min-height:44px; }
 @media(max-width:600px) {
   #hud #actionDock { gap:8px; }

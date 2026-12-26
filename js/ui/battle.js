@@ -40,7 +40,7 @@ export class BattleStage {
     for (const s of usable) if ((session.playerAttrs[s] || 0) > (session.playerAttrs[best] || 0)) best = s;
     let reason = `你当前${ATTR_NAMES[best]}最高`;
     const npc = session.npc;
-    if (npc && npc.mech && npc.mech.weakness) reason += '，对手亦露公开破绽，可先观其形迹再落笔';
+    if (npc && npc.mech && npc.mech.weakness) reason += '；对手有公开破绽，也可对照下方克制条件选文体';
     return { name: STYLE_NAMES[best], reason };
   }
 
@@ -136,15 +136,15 @@ export class BattleStage {
     if (zg) {
       const hot = (session.themeNames && session.themeNames[zg.theme]) || zg.theme;
       const fash = (session.mannerNames && session.mannerNames[zg.manner]) || zg.manner;
-      const cur = (session.themeName === hot) ? '（本题即热点！）' : '';
-      info += `<div style="margin-top:8px;font-size:13px;color:var(--mo-2)">当朝风潮 · 热点题材「<b>${esc(hot)}</b>${cur}」、得势文体「<b>${esc(fash)}</b>」</div>`;
+      const cur = (session.themeName === hot) ? '（本题命中！）' : '';
+      info += `<div style="margin-top:6px;font-size:12.5px;color:var(--mo-2)">本局风潮：热点题材「<b>${esc(hot)}</b>${cur}」 · 得势文风「<b>${esc(fash)}</b>」</div>`;
     }
     if (session.schoolHomeName && session.homeBonus > 0) {
-      info += `<div style="margin-top:4px;font-size:13px;color:var(--mo-2)">本门文风 · ${esc(session.schoolHomeName)}（用本门风格额外 +${Math.round(session.homeBonus * 100)}%）</div>`;
+      info += `<div style="margin-top:4px;font-size:12.5px;color:var(--mo-2)">本门加成：选「${esc(session.schoolHomeName)}」文风额外 +${Math.round(session.homeBonus * 100)}%</div>`;
     }
     const syn = session.synergies || [];
     if (syn.length) {
-      info += `<div style="margin-top:4px;font-size:13px;color:var(--jin)">文心羁绊 · ${syn.map(sy => esc(sy.name)).join('、')}</div>`;
+      info += `<div style="margin-top:4px;font-size:12.5px;color:var(--jin)">已激活羁绊：${syn.map(sy => esc(sy.name)).join('、')}</div>`;
     }
     const topicLead = copyText('topicLead', '题目「{topic}」，题材为「{theme}」。', { topic: session.topic, theme: session.themeName });
     const first = session.tutorialFirstBattle && !session.practice;
@@ -154,15 +154,15 @@ export class BattleStage {
       ? 'assets/portraits/' + npc.id.replaceAll('_','-') : null;
     const ctx = { styleNames: STYLE_NAMES, mannerNames: session.mannerNames || {}, intentLocked: session.intentLocked };
     const publicHints = session._mechValid ? intentHint(npc,session.intentLocked,ctx) : [];
-    const disclosed = publicHints.find(h => h.tag === '行藏' || h.tag === '立意' || h.tag === '战策');
-    const weakness = publicHints.find(h => h.tag === '所短');
+    const disclosed = publicHints.find(h => ['对手打算', '偏好文风', '战策', '行藏', '立意'].includes(h.tag));
+    const weakness = publicHints.find(h => h.tag === '怎么克制' || h.tag === '所短');
     const sig = (npc.mech?.signature?.main || npc.mech?.signature);
     const brief = document.createElement('section');
     brief.className = 'bt-brief';
     brief.innerHTML = `<div class="bt-brief-text">
-      <span class="bt-rank">${esc(npc.title || '拦路请教')}</span>
+      <span class="bt-rank">${esc(npc.title || '同场较量')}</span>
       <strong>${esc(npc.name || npc.fullName)}</strong>
-      <div class="bt-intent">${esc(disclosed?.title || (npc.style ? opponentFocus : '静候你落笔'))}</div>
+      <div class="bt-intent">${esc(disclosed?.title || (npc.style ? opponentFocus : '等待出题'))}</div>
       ${sig && session._mechValid ? `<span class="bt-signature">${esc(sig.name)}</span>` : ''}
       <div class="bt-selected"></div>
     </div><div class="bt-figure" aria-hidden="true">${SCHOLAR_PORTRAIT.opponent}</div>`;
@@ -185,20 +185,21 @@ export class BattleStage {
     phase('meet');
     el.querySelector('#btTopic').textContent = session.topic;
     el.querySelector('#btTheme').textContent = `${copy.themePrefix || '题材'} · ${session.themeName}`;
-    const process = session.practice ? '练习不限时，不耗棋盘上的灵感。练习骰序固定，正式论战会随机掷骰。' :
-      '先看题目与对手，再选文体、文风。免费掷出首骰后，你可以收笔或花灵感追加。';
-    const lead = weakness?.body || `${npc.fullName || npc.name}拦路请教，愿以文会友。`;
+    const process = session.practice ? '练习不限时，不扣棋盘上的灵感。练习骰点固定，正式论战为随机掷骰。' :
+      '先看下方克制提示，再依次选文体、选文风；首枚灵感骰免费，掷出后再决定直接收笔还是花灵感追加。';
+    const lead = weakness?.body || `${npc.fullName || npc.name}没有特殊招牌，直接选你属性最高的文体应战即可。`;
     const judgement = publicHints.filter(h => h !== weakness && h !== disclosed);
     const attrs = `<div>我方　${this.attrsRow(session.playerAttrs)}</div><div>对手　${this.attrsRow(npc.attrs)}</div>`;
     panel.innerHTML = `<div class="ph">① ${esc(step(0))}　② ${esc(step(1))}</div>
       <div class="bt-advice">${esc(lead)}</div>
+      ${info}
       ${first || session.practice ? `<p class="bt-help">${esc(process)}</p>` : ''}
-      <details class="bt-info"><summary>查看双方属性与研判</summary>
+      <details class="bt-info"><summary>查看双方六维与招牌详情</summary>
         ${judgement.map(h => `<p>${esc(h.title)} · ${esc(h.body)}</p>`).join('')}
-        <p>${esc(topicLead)}</p>${info}<div class="bt-stat">${attrs}</div>
+        <p>${esc(topicLead)}</p><div class="bt-stat">${attrs}</div>
         ${session.tutorialFirstBattleText && first ? `<p>${esc(session.tutorialFirstBattleText)}</p>` : ''}
       </details>
-      <button class="pick meet-confirm">${esc(copy.encounterButton || '选文体 →')}</button>`;
+      <button class="pick meet-confirm">${esc(copy.encounterButton || '看清了，选文体 →')}</button>`;
     await new Promise(resolve => {
       const button = panel.querySelector('button');
       button.onclick = () => { button.disabled = true; resolve(); };
@@ -285,7 +286,7 @@ export class BattleStage {
         </button>`;
       }).join('');
       panel.innerHTML = `<div class="ph">③ ${esc(session._stepStyleLabel || '选文体')}　<span style="font-size:12px;color:var(--mo-3)">${this.untimed ? "练习不限时" : "限时 " + this.seconds + " 秒"}</span></div>
-        <div style="font-size:12px;line-height:1.7;color:var(--mo-3);margin:4px 2px 7px">格律分取三体平均和本体专精。也可以针对对手的破绽选文体。</div>
+        <div style="font-size:12px;line-height:1.7;color:var(--mo-3);margin:4px 2px 7px">格律分由三体平均分＋当前文体专精组成；下方若有克制提示可优先参考。</div>
         <div class="pick-row">${cards}</div>${this.weaknessTip(session)}${this.activeRow(session)}${this.onboardingRecommendHTML(session, 'style')}`;
       this.bindActive(panel, session);
       panel.querySelectorAll('[data-s]').forEach(b =>
@@ -293,7 +294,7 @@ export class BattleStage {
       stop = this.startTimer(panel, () => {
         const usable = ['shi', 'ci', 'lian'].filter(s => session.canUseStyle(s));
         const fallback = usable.includes(session.lastStyle) ? session.lastStyle : usable[0];
-        this.flash(`时限已到，${session.lastStyle ? '沿用上一场' : '以默认'}文体「${STYLE_NAMES[fallback]}」应试`);
+        this.flash(`时间到，已按「${STYLE_NAMES[fallback]}」体出战`);
         finish(fallback);
       });
     });
@@ -320,7 +321,7 @@ export class BattleStage {
       }).join('');
       panel.innerHTML = `<div class="ph">④ ${esc(session._stepMannerLabel || '选风格')}　<span style="font-size:12px;color:var(--mo-3)">${this.untimed ? "练习不限时" : "限时 " + this.seconds + " 秒"}</span></div>
         <div class="pick-row">${cards}</div>
-        <div style="font-size:12px;color:var(--mo-3);margin:6px 2px 0">相性已含本门、风潮与实验修正。连捷另算。</div>
+        <div style="font-size:12px;color:var(--mo-3);margin:6px 2px 0">百分比越高加分越多（已含本门与风潮加成）；连续用同一文风获胜另有连捷加分。</div>
         ${this.weaknessTip(session)}
         ${this.activeRow(session)}${this.onboardingRecommendHTML(session, 'manner')}`;
       this.bindActive(panel, session);
@@ -329,7 +330,7 @@ export class BattleStage {
       stop = this.startTimer(panel, () => {
         let best = session.manners[0];
         for (const m of session.manners) if (session.affinityOf(m) > session.affinityOf(best)) best = m;
-        this.flash(`时限已到，自动以「${session.mannerNames[best]}」落笔`);
+        this.flash(`时间到，已自动选「${session.mannerNames[best]}」文风`);
         finish(best);
       });
     });
@@ -367,10 +368,10 @@ export class BattleStage {
           <div class="dice-help">${changed ? '原骰 ' + raw.join('、') + ' · ' : ''}${esc(state.detail)}
             ${chain ? ' · 文心连掷 ' + chain.rolls.join('、') + ' 点' : ''}</div>
           <div class="pick-row dice-actions">
-            <button class="pick" id="btConfirm" data-sfx="none"><div class="pn">收笔结算</div><div class="pv">不再花费 · 保留 ${left} 灵感</div></button>
+            <button class="pick" id="btConfirm" data-sfx="none"><div class="pn">收笔结算</div><div class="pv">不花灵感 · 留存 ${left} 点</div></button>
             <button class="pick" id="btExtra" data-sfx="none" ${state.canExtra ? '' : 'disabled'}><div class="pn">追加一骰</div>
-              <div class="pv">${state.canExtra ? `耗 ${cost} 灵感 · 余 ${after}` : esc(state.reason)}</div></button>
-            ${polarize ? `<button class="pick" id="btPolarize"><div class="pn">${esc(polarize.name)}</div><div class="pv">耗 ${polarize.cost} 灵感，最低与最高骰变为 1 和 6</div></button>` : ''}
+              <div class="pv">${state.canExtra ? `花 ${cost} 灵感（余 ${after}）· 作品 +${state.nextPct}%` : esc(state.reason)}</div></button>
+            ${polarize ? `<button class="pick" id="btPolarize"><div class="pn">${esc(polarize.name)}</div><div class="pv">花 ${polarize.cost} 灵感，最低与最高骰变为 1 和 6</div></button>` : ''}
           </div>
           <div class="dice-help">${state.canExtra ? esc(state.advice) + '。' : ''}${session.practice ? '练习不限时。' : '倒计时结束会自动收笔。'}</div>
           ${this.weaknessTip(session)}`;
@@ -397,12 +398,12 @@ export class BattleStage {
         stop();
         play('dice', {value: state.raw[0]});
         render(state);
-        if (auto) this.flash('时限已到，已代掷首骰');
+        if (auto) this.flash('时间到，已自动掷出首骰');
       };
-      panel.innerHTML = `<div class="ph">⑤ ${esc(session._stepDiceLabel || '掷灵感骰')}　<span class="dice-summary">灵感 ${start.left} · 最多追加 ${start.max} 枚</span></div>
-        <div class="pick-row"><button class="pick battle-roll" id="btRoll" data-sfx="none"><div class="pn">掷 骰</div>
-        <div class="pv">首骰免费，掷出后再决定是否追加</div></button></div>
-        <div class="dice-help">骰面加成与追加带来的作品加成分开计算。收笔后不能改选。</div>
+      panel.innerHTML = `<div class="ph">⑤ ${esc(session._stepDiceLabel || '掷灵感骰')}　<span class="dice-summary">当前灵感 ${start.left} · 最多追加 ${start.max} 枚</span></div>
+        <div class="pick-row"><button class="pick battle-roll" id="btRoll" data-sfx="none"><div class="pn">免费掷首骰</div>
+        <div class="pv">首枚免费，掷出点数后再决定直接收笔还是花灵感追加</div></button></div>
+        <div class="dice-help">骰面加成与追加奖励分开计算；点收笔后即开始算分。</div>
         ${this.weaknessTip(session)}`;
       panel.querySelector('#btRoll').onclick = () => first(false);
       arm(() => first(true));
@@ -420,7 +421,7 @@ export class BattleStage {
       return `${choice}<button class="at-btn ${used ? 'used' : ''}" data-t="${t.id}" ${used || !afford ? 'disabled' : ''}
         title="${esc(talentEffectText(t))}">${esc(t.name)}<span class="cost">灵感 -${cost}${repeatable ? '（递增）' : ''}</span></button>`;
     }).join('');
-    return `<div class="active-talents"><span class="lb">主动文心</span>${btns}</div><div class="dice-help">点击文心即发动并消耗灵感；请在选定文体或文风前使用。若要触发「不使用主动文心」类破绽，本场不要发动。</div>`;
+    return `<div class="active-talents"><span class="lb">主动文心</span>${btns}</div><div class="dice-help">点击立即生效并扣灵感（需在选定文体或文风前使用；若破绽要求不用主动文心则别点）。</div>`;
   }
 
   bindActive(panel, session) {
@@ -454,7 +455,7 @@ export class BattleStage {
     if (!session._mechValid) return '';
     const tip = weaknessHint(mech, { styleNames: STYLE_NAMES, mannerNames: session.mannerNames || {}, intentLocked: session.intentLocked });
     if (!tip) return '';
-    return `<div class="jt-tip" style="margin:4px 2px 0"><span class="jt-tag">机</span>${esc(tip)}</div>`;
+    return `<div class="jt-tip" style="margin:4px 2px 0"><span class="jt-tag">克制</span>${esc(tip)}</div>`;
   }
 
   pause(ms) {
@@ -538,9 +539,9 @@ export class BattleStage {
     const sig = session.npc.mech.signature || {};
     const main = sig.main || sig;
     if (main.template !== 'sig_palace_adapt') return null;
-    if (!won && out.result !== 'draw') return `「${name}」执卷凝睇，若有所思：『卿之路数，本官已记下一程。』`;
-    if (layers >= 2) return `「${name}」微微颔首：『卿连破两层，果非常人。然察变之道，方兴未艾。』`;
-    return `「${name}」按卷不语，目光在案上几处批注间流转——似已记住了这一场。`;
+    if (!won && out.result !== 'draw') return `「${name}」在卷边记下一笔：「你常用的路数我已经看清了，下回不妨换个写法。」`;
+    if (layers >= 2) return `「${name}」点头道：「连换两回章法，确实懂得随机应变。」`;
+    return `「${name}」合上考卷，已经记下了你这一场所用的文体与文风。`;
   }
 
   async showVerdict(out, session) {
@@ -551,9 +552,9 @@ export class BattleStage {
       : ((this.cfg.inspiration || {}).battleLoseExtra ?? -3);
     const drawPct = Math.round(BATTLE_COEF.drawRatio * 100);
     const defaultSub = {
-      win: out.upset ? '以弱胜强，一鸣惊人！' : '技高一筹，可喜可贺。',
-      lose: `技不如人，灵感 ${signed(loseInsp)}。输的只是状态，不是成长。`,
-      draw: `双方仅差 ${Math.abs(out.selfCalc.total - out.oppCalc.total)} 分（≤${drawPct}%），判为平局。`
+      win: out.upset ? '以弱胜强，漂亮拿下一场！' : '顺利取胜。',
+      lose: `本场落败，灵感 ${signed(loseInsp)}。已得的属性与修习进度仍会保留。`,
+      draw: `双方仅差 ${Math.abs(out.selfCalc.total - out.oppCalc.total)} 分（差距 ≤${drawPct}%），判为平局。`
     }[out.result];
     const copy = session.copy || {};
     const sub = session.practice ? "练习结束，棋盘资源与战绩保持原样。" : ({ win: copy.verdictWin, lose: copy.verdictLose, draw: copy.verdictDraw }[out.result]) || defaultSub;
@@ -600,8 +601,8 @@ export class BattleStage {
     btn.className = 'btn btn-primary';
     btn.style.marginTop = '12px';
     btn.textContent = (out.result === 'lose' && session._aidEligibleForLoss)
-      ? '记下了，继续赶考'
-      : (copy.closeButton || (session.isHiddenFinal ? '观终卷' : session.isPalace ? '继续殿试' : '收笔'));
+      ? '记下了，继续走棋'
+      : (copy.closeButton || (session.isHiddenFinal ? '查看终卷' : session.isPalace ? '继续殿试' : '返回棋盘'));
     if (session.practice) btn.textContent = "回到棋盘";
     btn.id = "btClose";
     this.el.appendChild(btn);

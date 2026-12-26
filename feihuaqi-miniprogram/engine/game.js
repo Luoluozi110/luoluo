@@ -2831,10 +2831,10 @@ export class Game {
       },
       styleScore(style) { return R.styleBaseScore(this.playerAttrs, style, this.battleCoef).total; },
       styleHint(style) {
-        if (style === 'lian' && !g.lianUnlocked) return '联力尚浅，先积淀对仗功底（需联力 ≥8）';
-        if (style === 'shi') return '一气：单骰高低分化；追加后恢复普通骰分';
-        if (style === 'ci') return '叠阕：首骰保留本色；掷出 5、6 点即长调成阕，作品 +8%；首次追加少耗 1 灵感';
-        return `对举：${this.lastStyle && this.lastStyle !== 'lian' ? '与上一场换体，作品 +8%' : '换体时得势；失利更能止损'}`;
+        if (style === 'lian' && !g.lianUnlocked) return '需联力满 8 点（或持有解锁文心）才能选联';
+        if (style === 'shi') return '一气：只用 1 枚骰时高点加成更高、赢了多得 1 心得；追加后按普通骰计分';
+        if (style === 'ci') return '叠阕：首骰掷出 5 或 6 点使作品 +8%；首次追加少花 1 灵感';
+        return `对举：${this.lastStyle && this.lastStyle !== 'lian' ? '本场换用联体，作品 +8%' : '与上一场文体不同时作品 +8%'}；落败少扣 1 灵感`;
       },
       previewDiceScore(style, pips) {
         return diceProfile(g, this, style, pips).profile;
@@ -4211,12 +4211,12 @@ export class Game {
 
     summary.reason = reason;
     summary.reasonText = {
-      fengbi: '灵感耗尽，就此封笔——江郎才尽·悔',
-      turnlimit: '岁月不居，六十回合已尽',
-      palace: '殿试已毕，静候放榜',
-      jinbang: this.cfg.board.layout === 'concentric_spiral' ? '殿试一决夺魁，金榜题名！' : '殿试三连捷，金榜题名！',
-      taoyuan: '终圈胜桃花仙人，万卷归心，走出桃源。',
-      secret_loss: '金榜已定，桃源终问留待来局。'
+      fengbi: '灵感耗尽，提前封笔',
+      turnlimit: '已达回合上限，本局收卷',
+      palace: '殿试结束，放榜定名',
+      jinbang: this.cfg.board.layout === 'concentric_spiral' ? '殿试夺魁，金榜题名！' : '殿试三连捷，金榜题名！',
+      taoyuan: '终圈胜过陈之微，走出桃源',
+      secret_loss: '金榜已定，桃源一问留待下局'
     }[reason] || '对局结束';
     summary.inkEpilogue = this.choiceInkEpilogue();
     summary.narrativeEpilogue = this.composedEpilogue();

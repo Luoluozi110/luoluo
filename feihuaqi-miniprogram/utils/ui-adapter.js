@@ -11,7 +11,7 @@
 // 这份适配器同时被小程序页面和 Node 自检复用，因此不能引用 wx。
 
 import { talentEffectText } from '../engine/talent-text.js';
-import { intentHint } from '../engine/mech-hints.js';
+import { intentHint, weaknessHint } from '../engine/mech-hints.js';
 import { ATTR_NAMES, STYLE_NAMES, CREATIVE_KEYS } from '../engine/rules.js';
 
 const DEFAULT_PASSIVE_MAX = 8;
@@ -81,14 +81,16 @@ function projectBattle(session) {
   if (!session) return null;
   const manners = session.manners || [];
   const mannerNames = session.mannerNames || {};
+  const ctx = { styleNames: STYLE_NAMES, mannerNames, intentLocked: session.intentLocked };
   return {
-    label: session.label || '挥毫论道',
+    label: session.label || '论战对决',
     topic: session.topic || '',
     themeName: session.themeName || '',
     npcName: (session.npc && (session.npc.fullName || session.npc.name)) || '对手',
     npcDesc: (session.npc && (session.npc.desc || session.npc.title)) || '',
     inspiration: Number(session.inspiration) || 0,
-    hints: intentHint(session.npc,session.intentLocked,{ styleNames: STYLE_NAMES, mannerNames }),
+    hints: intentHint(session.npc, session.intentLocked, ctx),
+    weaknessText: (session.npc && session.npc.mech && weaknessHint(session.npc.mech, ctx)) || '',
     styles: CREATIVE_KEYS.map((key) => ({
       key,
       name: STYLE_NAMES[key] || key,
@@ -96,12 +98,17 @@ function projectBattle(session) {
       usable: session.canUseStyle ? session.canUseStyle(key) : true,
       hint: (session.styleHint && session.styleHint(key)) || '',
     })),
-    manners: manners.map((key) => ({
-      key,
-      name: mannerNames[key] || key,
-      affinity: Math.round(Number(session.affinityOf ? session.affinityOf(key) : 0) * 100) / 100,
-      stars: (session.starsOf && session.starsOf(key)) || 0,
-    })),
+    manners: manners.map((key) => {
+      const raw = Number(session.affinityOf ? session.affinityOf(key) : 0);
+      const pct = Math.round(raw * 100);
+      return {
+        key,
+        name: mannerNames[key] || key,
+        affinity: Math.round(raw * 100) / 100,
+        affinityPct: (pct > 0 ? '+' : '') + pct + '%',
+        stars: (session.starsOf && session.starsOf(key)) || 0,
+      };
+    }),
     // 主动文心：本场可消费的一次性能力
     actives: (session.activeTalents || []).filter(t => t.effect?.mode !== "polarize").map((t, i) => ({
       cost: session.activeCost(t.id),
@@ -305,8 +312,8 @@ export function createUiAdapter(options = {}) {
       const choice = q.type === 'choice';
       const feedback = choice && pick && pick.resultText;
       return request('quizResult', {
-        title: ans.timedOut ? '已超时' : choice ? '落笔有得' : ok ? '答对了' : '再读一遍',
-        text: feedback || q.analysis || (ok ? '已完成考课' : '未能答对'),
+        title: ans.timedOut ? '已超时' : choice ? '已完成选择' : ok ? '答对了' : '答错了',
+        text: feedback || q.analysis || (ok ? '已完成本题' : '未能答对'),
       }, null, undefined);
     },
     showTalentGain: (t, meta) => emit('talentGain', { talent: t, meta }),
@@ -364,18 +371,18 @@ export function createUiAdapter(options = {}) {
 
     async chooseSideQuest(routes) {
       return request('sideQuest', {
-        title:'入世另行', text:'选定后本局将沿这条支线继续。',
+        title:'开启名胜支线', text:'选定后本局将开启该支线，同时放弃本次名胜抽文心。',
         options: routes.map((route,index) => ({index, text:route.name, value:route.id, desc:route.intro})),
-        cancelText:'暂不承诺'
+        cancelText:'暂不开启'
       }, routes, () => auto.sideQuest(routes));
     },
 
     async askSideQuestFinal(meta) {
       return request('sideQuestFinal', {
-        title: meta.route.name + ' · 终问',
+        title: meta.route.name + ' · 殿试前抉择',
         options: [
-          {index:0, text:'携道赴问', value:'carry', desc:'消耗 ' + meta.cost + ' 灵感', disabled:!meta.canCarry},
-          {index:1, text:'放下此道', value:'release', desc:'恢复灵感'},
+          {index:0, text:'带入殿试加分', value:'carry', desc:'花 ' + meta.cost + ' 点灵感换殿试加成', disabled:!meta.canCarry},
+          {index:1, text:'放下并回灵感', value:'release', desc:'立即恢复灵感，不加殿试得分'},
         ],
       }, meta, 'release');
     },
@@ -396,10 +403,10 @@ export function createUiAdapter(options = {}) {
       );
     },
 
-    async askHiddenFinal(meta) {
+    async askHiddenFinal() {
       return request('hiddenFinal', {
-        title:'桃源终局',text:'已通过殿试，是否继续挑战隐藏终局？',
-        options:[{index:0, text:'再赴一战', value:true},{index:1, text:'就此成卷', value:false}],
+        title:'桃源终局',text:'已通过殿试（金榜已定），是否进入终圈挑战桃花仙人？',
+        options:[{index:0, text:'进入终圈挑战', value:true},{index:1, text:'直接结算金榜', value:false}],
       }, null, auto.hiddenFinal);
     },
 

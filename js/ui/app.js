@@ -147,6 +147,11 @@ async function ensureGameUi() {
       hud.setViewAngleState(state);
       hud.toast(`地图视角：${state.label} ${state.angle}°`);
     });
+    hud.route.onSelect = item => {
+      if (!board?.cellEls) return;
+      board.cellEls.forEach(el => el.classList.remove('route-peek-target'));
+      if (item && item.cellId != null) board.cellEls.get(item.cellId)?.classList.add('route-peek-target');
+    };
   }
   board.onViewChange = state => hud.setViewAngleState(state);
   hud.setViewAngleState(board.getViewAngleState());
@@ -215,7 +220,7 @@ function buildMainMenu() {
   const best = runs.find(r => r.slot === loadBestRun({latest:true})?.slot);
   const continueDetail = best
     ? `${best.manual ? '手动存档' : '自动存档'} · 第 ${best.turn} 回合${best.savedAt ? ` · ${new Date(best.savedAt).toLocaleTimeString('zh-CN', { hour12: false })}` : ''}`
-    : '尚无可继续的未完成对局';
+    : '暂无未完成的对局';
   const store = Album.loadStore();
   const npcs = cfg.npcs || [];
   const foesTotal = npcs.reduce((sum, tier) => sum + ((tier.npcs || []).length || 0), 0);
@@ -226,10 +231,10 @@ function buildMainMenu() {
   const testMode = new URLSearchParams(location.search).get('test') === 'content';
   const newActions = `
     <button class="entry-action entry-start" data-main-start>
-      <strong>开始正式局</strong><span>择派 · 装配名篇 · 落款</span>
+      <strong>开始正式局</strong><span>选流派 · 配名篇 · 记录战绩与图鉴</span>
     </button>
     <button class="entry-action entry-try" data-main-try>
-      <strong>${canResumeLesson ? '继续教学局' : '先试一场'}</strong><span>空行囊练习，保留正式进度</span>
+      <strong>${canResumeLesson ? '继续教学局' : '先试一场'}</strong><span>直接上手练习，不影响正式存档</span>
     </button>`;
   schoolEl.innerHTML = `
     <main class="opening-book paper" aria-labelledby="mainMenuTitle">
@@ -237,7 +242,7 @@ function buildMainMenu() {
         <div class="book-heading">
           <span class="book-mark" aria-hidden="true">文</span>
           <h1 id="mainMenuTitle">文心棋</h1>
-          <p>桃花入墨 · 一局成文</p>
+          <p>走三圈科场 · 攒文心对诗夺魁</p>
         </div>
         <img class="book-island" width="640" height="640" fetchpriority="high"
           src="assets/art/peach-academy-island-v1-640.webp" alt="" />
@@ -250,11 +255,11 @@ function buildMainMenu() {
           ${newActions}
         </nav>
         <nav class="book-tools" aria-label="指引与收藏">
-          <button data-main-onboarding>入门卷</button>
+          <button data-main-onboarding>入门指引</button>
           <button data-main-album>传世名篇<small>${store.unlocked.length}/${(cfg.album || []).length}</small></button>
           <button data-main-codex>图鉴阁<small>${foesGot}/${foesTotal}</small></button>
           <button data-main-settings>设置</button>
-          <button data-main-help>玩法说明</button>
+          <button data-main-help>操作说明</button>
           <button data-main-save-transfer>存档码</button>
         </nav>
         <div class="book-legacy">
@@ -287,25 +292,22 @@ function openOnboardingHub() {
   schoolEl.innerHTML = `
     <main class="guide-shell scroll-frame paper" aria-labelledby="onboardingGuideTitle">
       <button class="btn btn-sm btn-ink guide-back" data-guide-back>返回主菜单</button>
-      <div class="main-menu-brand" aria-hidden="true">入 门 卷</div>
-      <h1 id="onboardingGuideTitle" class="guide-title title-ink">先识一局，再入科场</h1>
-      <p class="guide-lead">入门卷独立于正式对局：教学局按真实规则演练论战与文心，边玩边教，不写入正式存档、不占用跨局进度。</p>
+      <div class="main-menu-brand" aria-hidden="true">入 门 指 引</div>
+      <h1 id="onboardingGuideTitle" class="guide-title title-ink">三步看懂，直接上手</h1>
+      <p class="guide-lead">教学局按真实规则带你走棋、打论战，单独存档，不影响正式进度与跨局奖励。</p>
       <div class="guide-actions" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px">
         ${canResume
           ? `<button class="btn btn-primary" data-guide-continue>继续教学局（第 ${tRun?.turn || 0} 回合）</button>`
           : ''}
-        <button class="btn btn-primary" data-guide-start>${canResume ? '另开一场教学局' : '开始教学局'}</button>
-        <button class="btn btn-ink" data-guide-read>先看规则提纲</button>
+        <button class="btn btn-primary" data-guide-start>${canResume ? '重新开始教学局' : '开始教学局'}</button>
+        <button class="btn btn-ink" data-guide-read>看规则速查</button>
       </div>
       <div class="guide-grid">
-        <section><b>一 · 择流派</b><p>博闻加学力、奇士加思力、辞宗加笔力，并各授一枚初始文心。教学局三派皆可试，放心选。</p></section>
-        <section><b>二 · 行棋盘</b><p>掷骰前进，落到不同格子会触发奇遇、问答、名胜或论战；地图可拖动，移动端支持双指缩放。</p></section>
-        <section><b>三 · 看六维</b><p>诗力、词力、联力决定三类文体的功底；笔力、学力、思力进入战后修习与成长。</p></section>
-        <section><b>四 · 用灵感</b><p>灵感可追加灵感骰、发动主动文心；灵感归零会封笔，应留有回旋余地。</p></section>
-        <section><b>五 · 识论战</b><p>首场论战会完整讲解六步：遭遇、审题、选文体（诗/词/联）、选文风、掷灵感骰、算分对决。算分逐项揭示格律、意象、立意、骰值与修正的来源。</p></section>
-        <section><b>六 · 结教学</b><p>教学局随时可从右上角菜单结束，不占用正式存档；跨局解锁与造诣一律以正式局为准。</p></section>
+        <section><b>怎么走格</b><p>每回合点底部「掷骰」前进，落格触发答题、奇遇、名胜或论战。点「前方六格」能提前看每一步会落到哪里。</p></section>
+        <section><b>怎么打论战</b><p>先看对手破绽，再选文体（诗/词/联）和文风。首枚灵感骰免费，点数够用就直接收笔，嫌低再花灵感追加。</p></section>
+        <section><b>怎么管资源</b><p>追加骰子、用主动文心、升文心都要花灵感，灵感归零会提前结束本局。攒够心得或稿页时，点底部「修习」提升实力。</p></section>
       </div>
-      <div class="guide-note" style="margin-top:14px">${canResume ? '确认新局后会替换上次教学进度。' : '教学局面向所有玩家开放，无论是否已完赛；正式首局仍保留受控难度。'}</div>
+      <div class="guide-note" style="margin-top:14px">${canResume ? '重新开始会替换上次的教学局存档。' : '随时可在右上角菜单结束教学局，返回主菜单。'}</div>
     </main>`;
   schoolEl.querySelector('[data-guide-back]')?.addEventListener('click', () => openMainMenu({ resync: false }));
   schoolEl.querySelector('[data-guide-start]')?.addEventListener('click', () => startOnboardingTutorial());
@@ -317,21 +319,19 @@ function openOnboardingGuide() {
   prepareFrontScreen({ resync: false });
   schoolEl.innerHTML = `
     <main class="guide-shell scroll-frame paper" aria-labelledby="onboardingGuideTitle">
-      <button class="btn btn-sm btn-ink guide-back" data-guide-back>返回入门卷</button>
-      <div class="main-menu-brand" aria-hidden="true">规 则 提 纲</div>
+      <button class="btn btn-sm btn-ink guide-back" data-guide-back>返回入门指引</button>
+      <div class="main-menu-brand" aria-hidden="true">规 则 速 查</div>
       <h1 id="onboardingGuideTitle" class="guide-title title-ink">论战怎么算？文心怎么用？</h1>
-      <p class="guide-lead">以下为本游戏的两条主线玩法速览；完整演示请从入门卷「开始教学局」体验。</p>
+      <p class="guide-lead">不用死记公式，了解这四条就能看懂局内所有选择：</p>
       <div class="guide-grid">
-        <section><b>论战六步</b><p>遭遇 → 审题 → 选文体 → 选文风 → 掷灵感骰 → 算分对决。文体在诗/词/联三者间取舍，文风（婉约、豪放等）需与题材相性相合。</p></section>
-        <section><b>得分构成</b><p>结算逐项揭示：格律分、意象分、立意分（三项基础）× 灵感骰发挥 ＋ 修正项。修正如文心羁绊、本门功底、当朝风潮会按顺序叠乘/叠加。</p></section>
-        <section><b>文心种类</b><p>被动文心常驻生效（如每回合回灵感、骰点保底）；主动文心在论战中择机发动，消耗灵感。初始文心由流派初授。</p></section>
-        <section><b>文心获得</b><p>奇遇、问答与部分论战胜利会带来文心候选；获得后点右侧「文心」栏可查看效果、升级（消耗灵感）与羁绊提示。</p></section>
-        <section><b>灵感资源</b><p>每回合少量恢复，也可通过事件/论战增减。追加灵感骰与发动主动文心都靠它；归零即封笔结束本局。</p></section>
-        <section><b>跨局积累</b><p>正式局会点亮图鉴、推进名篇并积累流派造诣；教学局只演练论战与文心，不计入这些积累，也不写正式存档。</p></section>
+        <section><b>论战怎么算分</b><p>总分由格律分（看诗/词/联）、意象分（看笔力与学力）、立意分（看思力）、灵感骰加成，以及文风相性和文心修正共同组成。</p></section>
+        <section><b>诗、词、联差别</b><p>诗体只用 1 枚骰时高点爆发更强；词体首骰 5～6 点额外加分、首次追加少花 1 灵感；联体满 8 点联力可选，换体加分且落败少扣 1 灵感。</p></section>
+        <section><b>文心升级与羁绊</b><p>被动文心自动生效，主动文心需点击发动并花灵感。点棋盘右侧已有文心即可花灵感升级；凑齐指定组合会自动激活羁绊。</p></section>
+        <section><b>底部「修习」怎么用</b><p>心得可立即加属性；稿页可立即减免追加费、回灵感或加终局分；勾选的研修方向和章法会在进入下一阶段时生效。</p></section>
       </div>
       <div class="guide-actions" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px">
-        <button class="btn btn-primary" data-guide-try>去教学局实战</button>
-        <button class="btn btn-ink" data-guide-back2>返回入门卷</button>
+        <button class="btn btn-primary" data-guide-try>去教学局试玩</button>
+        <button class="btn btn-ink" data-guide-back2>返回入门指引</button>
       </div>
     </main>`;
   schoolEl.querySelector('[data-guide-back]')?.addEventListener('click', () => openOnboardingHub());
@@ -348,14 +348,14 @@ function startOnboardingTutorial() {
 async function showTutorialRunIntro() {
   const ov = modals.open(`
     <div class="modal scroll-frame paper ob-intro" role="dialog" aria-labelledby="practiceTitle">
-      <div class="kind">教 学 局</div>
+      <div class="kind">教 学 演 练</div>
       <h2 id="practiceTitle" class="title-ink">先试一场论战？</h2>
-      <div class="stage-story">跟周小满对一回诗。用 12 点练习灵感，试试多掷一骰，或见好就收。<br>练习不限时，不花棋盘上的灵感。也可以直接行棋，沿途再学。</div>
+      <div class="stage-story">先跟周小满练一手：给你 12 点练习灵感，试试怎么克制她的招牌、什么时候该收笔。<br>这场练习不限时，也不花棋盘上的灵感；想直接走棋盘也可以。</div>
       <div class="btn-row">
-        ${practiceOpponent(game) ? '<button class="btn btn-primary" data-practice-now>跟周小满试笔</button>' : ''}
-        <button class="btn btn-ink" data-ok>直接行棋</button>
+        ${practiceOpponent(game) ? '<button class="btn btn-primary" data-practice-now>先练一场论战</button>' : ''}
+        <button class="btn btn-ink" data-ok>直接走棋盘</button>
       </div>
-      <p>教学进度单独保存，不计入图鉴、名篇、造诣和正式战绩。</p>
+      <p>教学局单独存档，不影响正式战绩、图鉴与流派造诣。</p>
     </div>`, 'ob-tutorial-intro');
   play('stage');
   await handlePracticeChoice(ov, game);
@@ -381,11 +381,11 @@ async function invitePractice(owner) {
   autoSaveRun(owner);
   const ov = modals.open(`
     <div class="modal scroll-frame paper ob-intro" role="dialog" aria-labelledby="inviteTitle">
-      <div class="kind">第三回合 · 课间试笔</div>
-      <h2 id="inviteTitle" class="title-ink">周小满邀你对诗</h2>
-      <div class="stage-story">这一路还没遇上论战。要试试怎样破招、何时收笔吗？演练不限时，不走回合，不耗你的灵感。</div>
-      <div class="btn-row"><button class="btn btn-primary" data-practice-now>试一场</button>
-        <button class="btn btn-ink" data-ok>继续行棋</button></div>
+      <div class="kind">第三回合 · 论战演练</div>
+      <h2 id="inviteTitle" class="title-ink">先跟周小满练一场？</h2>
+      <div class="stage-story">走了三步还没踩到论战格。要先花一分钟试试怎么克制对手、怎么决定收笔吗？练习不扣灵感，也不占用回合。</div>
+      <div class="btn-row"><button class="btn btn-primary" data-practice-now>练一场</button>
+        <button class="btn btn-ink" data-ok>继续走棋</button></div>
     </div>`, 'practice-invitation');
   await handlePracticeChoice(ov, owner);
 }
@@ -428,12 +428,12 @@ function openMainSettings() {
 function openMainHelp() {
   const html = `
     <div class="modal paper main-menu-modal help-modal" role="dialog" aria-modal="true" aria-labelledby="mainHelpTitle">
-      <div class="mtitle"><h2 id="mainHelpTitle">游 戏 说 明</h2></div>
+      <div class="mtitle"><h2 id="mainHelpTitle">操 作 说 明</h2></div>
       <div class="help-sections">
-        <section><b>目标</b><p>沿三圈科场路线前行，积累才学与文心，通过阶段晋阶试，最终完成殿试与终局成卷。</p></section>
-        <section><b>开始与继续</b><p>“开始游戏”会建立新局。“继续上局”读取最近的正式进度，也可以在局内菜单选择手动档。</p></section>
-        <section><b>返回</b><p>选流派、入门卷、设置与说明均可返回主菜单；对局中可用右上角菜单保存或返回主菜单。</p></section>
-        <section><b>操作</b><p>鼠标或触控选择按钮；棋盘支持拖动平移，移动端支持双指缩放。右上角扬声器可快速静音。</p></section>
+        <section><b>一局目标</b><p>沿外圈、中圈、内圈走完科场，攒属性与文心，通过阶段晋阶试后在殿试夺魁成卷。</p></section>
+        <section><b>新局与存档</b><p>「开始正式局」建立新存档；每回合结束自动保存，也可在局内右上角菜单另存手动档。</p></section>
+        <section><b>棋盘查看</b><p>棋盘可按住拖动，手机上支持双指缩放；点底部「前方六格」可查看接下来 1～6 步的落点效果。</p></section>
+        <section><b>声音与画质</b><p>右上角喇叭按钮可一键静音；「设置」里可分别调节配乐、音效音量及省电画质。</p></section>
       </div>
       <button class="btn btn-primary menu-item" data-help-back>返回主菜单</button>
     </div>`;
@@ -495,19 +495,19 @@ function buildSchoolScreen(opts = {}) {
     <main class="school-picker paper" data-mode="${tutorial ? 'tutorial' : 'formal'}" aria-labelledby="schoolTitle">
       <header class="picker-head">
         <button type="button" data-school-back>‹ 返回</button>
-        <span>${tutorial ? '入门卷 · 独立存档' : '正式局 · 择派'}</span>
+        <span>${tutorial ? '教学局 · 独立练习存档' : '正式局 · 选择流派'}</span>
         ${canContinue ? '<button data-continue>继续上局</button>' : '<span class="book-mark" aria-hidden="true">文</span>'}
       </header>
       <div class="picker-content">
         <section>
-          <h1 id="schoolTitle">想怎样入科场？</h1>
+          <h1 id="schoolTitle">选一个流派开局</h1>
           <div class="school-grid" role="group" aria-label="选择流派">${rows}</div>
         </section>
         <section class="school-inspect">
           <div id="schoolDetails" aria-live="polite" aria-atomic="true"></div>
           <div class="school-confirm">
             <button type="button" data-school-confirm data-sfx="confirm"></button>
-            <small>${tutorial ? '空行囊入局，不消耗传灯，不写入正式进度。' : '下一步可装配名篇、填写名号。'}</small>
+            <small>${tutorial ? '直接开始练习，不消耗传灯，不改写正式存档。' : '下一步可挑传世名篇并填写名号。'}</small>
           </div>
         </section>
       </div>
@@ -532,7 +532,7 @@ function buildSchoolScreen(opts = {}) {
     const reward = sch.schoolMechanics?.talentConversion;
     const costName = {insight:'心得',strategy:'构思',manuscript:'稿页'}[reward?.resource];
     const note = reward && costName
-      ? `${esc(reward.label)}花费 ${reward.cost} ${costName}，有 ${Math.round(reward.chance * 100)}% 机会选文心。未得候选也会扣除。`
+      ? `专属问心「${esc(reward.label)}」：每次花 ${reward.cost} ${costName}，有 ${Math.round(reward.chance * 100)}% 机会出现文心三选一（未出候选也会扣资源）。`
       : esc(sch.desc || '');
     const next = Album.MASTERY_THRESHOLDS[m.level];
     panel.innerHTML = `
@@ -544,14 +544,14 @@ function buildSchoolScreen(opts = {}) {
       </div>
       <p class="school-price">${note}</p>
       <details class="school-more">
-        <summary>本局实属性与流派典故</summary>
+        <summary>查看本局实属性与流派说明</summary>
         <div class="school-values">${attrs}</div>
-        <p>造诣 Lv${p.masteryLevel} · ${esc(Album.masteryLevelName(m.level))} ${next == null ? '已满级' : m.xp + ' / ' + next}</p>
-        ${p.flame ? `<p>传灯加成已计入。${START_ATTR_KEYS.filter(k=>p.added[k]).map(k=>ATTR_NAMES[k]+' +'+p.added[k]).join('、')}</p>` : ''}
+        <p>流派造诣 Lv${p.masteryLevel} · ${esc(Album.masteryLevelName(m.level))} ${next == null ? '已满级' : m.xp + ' / ' + next}</p>
+        ${p.flame ? `<p>已计入传灯加成：${START_ATTR_KEYS.filter(k=>p.added[k]).map(k=>ATTR_NAMES[k]+' +'+p.added[k]).join('、')}</p>` : ''}
         <p>${esc(sch.desc)}</p>
-        <p>${esc(sch.motto)} ${esc(sch.flavor)}</p>
+        <p>${esc(sch.motto)}。${esc(sch.flavor)}</p>
       </details>`;
-    submit.textContent = tutorial ? '以' + sch.name + '入门' : '以' + sch.name + '入局';
+    submit.textContent = tutorial ? '用「' + sch.name + '」开始练习' : '选「' + sch.name + '」，下一步';
   };
   buttons.forEach((button,i) => {
     button.addEventListener('click', () => choose(i));
@@ -582,9 +582,9 @@ function buildSchoolScreen(opts = {}) {
 
 function schoolPromise(sch) {
   const m = sch.schoolMechanics || {};
-  if (m.studySlotsPlus) return `多 ${m.studySlotsPlus} 个研修位，积心得问心`;
-  if (m.strategyChargePlus) return `多 ${m.strategyChargePlus} 份构思，安排步数`;
-  if (m.manuscriptCapPlus) return `多 ${m.manuscriptCapPlus} 个稿位，留稿润色`;
+  if (m.studySlotsPlus) return `多 ${m.studySlotsPlus} 个研修位，攒心得升属性、换文心`;
+  if (m.strategyChargePlus) return `多 ${m.strategyChargePlus} 点构思，自动触发章法、换文心`;
+  if (m.manuscriptCapPlus) return `多 ${m.manuscriptCapPlus} 个稿位，攒稿页省灵感、换文心`;
   return sch.motto || sch.desc || sch.name;
 }
 
@@ -850,7 +850,7 @@ function onAbility() {
   if (!game || game.s.over || rolling) return;
   if (game.s.tutorialState && !game.s.tutorialState.abilitySeen) {
     game.s.tutorialState.abilitySeen = true;
-    hud.toast('三功修习：学力管研修，思力管章法，笔力管稿本；带“下阶段生效”的设置不会立即改变当前战斗。');
+    hud.toast('心得可立即升属性，稿页可立即使用；研修方向与章法在进入下一阶段时生效。');
     game.onForceSave?.();
   }
   modals.showAbilityPanel(game);
@@ -901,7 +901,7 @@ function showMenu() {
     : '没有可用存档';
   const html = `
     <div class="modal paper compact-modal" style="width:min(360px,calc(100vw - var(--safe-left) - var(--safe-right) - 24px))">
-      <div class="mtitle"><h2>桃 花 棋 · ${tutorial ? '教 学 局' : '菜 单'}</h2></div>
+      <div class="mtitle"><h2>文 心 棋 · ${tutorial ? '教 学 局' : '菜 单'}</h2></div>
       <div class="menu-list">
         <button class="btn btn-ink menu-item" data-save ${canSave ? '' : 'disabled'}>${canSave ? (tutorial ? '保存当前进度' : '保存当前进度（手动存档）') : '暂无进行中的对局'}</button>
         <button class="btn btn-ink menu-item" data-load ${canLoad ? '' : 'disabled'}>${tutorial ? '继续教学局' : loadLabel}</button>
@@ -1520,7 +1520,7 @@ async function showResult(sum) {
   const tutorialNote = isTutorialResult
     ? `<div class="result-mastery paper" style="margin-top:10px;padding:10px 14px;font-size:13px;line-height:1.9">
         <div style="font-size:14px;letter-spacing:.16em;color:var(--zhu);margin-bottom:4px">教 学 局 结 束</div>
-        <div>你已经走完一局入门演练：论战算分、文心运用与灵感管理都按真实规则跑了一遍。本局不计入图鉴、名篇、造诣或完成局数，也不占用正式存档——现在可以放心开一局正式科场了。</div>
+        <div>你已经按真实规则走完一局练习。本局不写入正式存档，也不计入图鉴、名篇或流派造诣，随时可以回主菜单开始正式对局。</div>
       </div>`
     : '';
 

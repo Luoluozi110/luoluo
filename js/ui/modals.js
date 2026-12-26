@@ -8,6 +8,7 @@ import { LANDMARK_ART, EVENT_VIGNETTE, QUIZ_MARK } from './svg.js';
 import { createCountdown } from './timer.js';
 import { play } from './audio.js';
 import { personalize, normalizeName } from './namefmt.js';
+import { mountAbilityGuide } from './abilityGuide.js';
 
 const RARITY_CN = { common: '普通', rare: '稀有', legend: '传说' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -79,65 +80,65 @@ export const DEFAULT_SECONDS = 30;
 const NARRATIVE_DEFAULTS = {
   tutorial: {
     kickoff: {
-      title: '起步札记',
-      text: '每回合先掷“移动骰”，决定你在棋盘上前进几格。\n\n落到不同格子会触发奇遇、问答或论战。先看看右侧的灵感与文心，再点击“掷骰”出发。',
-      button: '明白，开始第一回合'
+      title: '先掷骰走格',
+      text: '每回合点底部的「掷骰」前进，落到不同格子会遇到答题、奇遇、名胜或论战。\n\n想先看前面有什么格子，点「掷骰」上方的「前方六格」即可。',
+      button: '开始第一回合'
     },
     battle: {
-      title: '论战六步',
-      text: '① 遭遇：先看对手是否有招牌与破绽\n② 审题：确认题目题材，并留意当朝风潮\n③ 选文体：看属性底盘与本体专精\n④ 选风格：看题材、文风和连捷加成\n⑤ 掷灵感骰：决定临场发挥，可花灵感追加\n⑥ 算分对决：逐项揭示格律、意象、立意、骰子和修正\n\n记住：先看题，再选体；先算资源，再决定要不要追加。',
-      button: '开始第一场论战'
+      title: '论战怎么打',
+      text: '每场论战只需做三个决定：\n1. 看清对手破绽，选文体（诗 / 词 / 联）\n2. 按题目相性，选文风\n3. 免费掷首枚灵感骰，再决定直接收笔，还是花灵感追加一骰\n\n点数够用就早点收笔，把灵感留给后面的硬仗。',
+      button: '进入第一场论战'
     }
   },
   onboarding: {
     intro: {
-      title: '入 门 卷',
-      text: '你初次踏上科场，先以「入门卷」护持：前几场对手更温和，首战即便落败，也有师友点拨替你补回灵感。\n\n这是为新手准备的受控试炼——输赢都照常记录，资源代价也照常，但你能在看懂论战之后，再进入标准难度。\n\n随时可在右上角菜单关闭入门卷；关闭后立刻按标准规则对局。',
-      button: '开始体验',
-      close: '我已是老手，关闭入门卷',
-      closeConfirm: '关闭后，本局剩余对局将立即按标准难度进行，且不再有首败点拨。\n仍可随时重开新局，重新体验入门卷。'
+      title: '入 门 护 持',
+      text: '这是你的首局正式科场，已自动开启「入门卷」保护：前几场对手更温和，首次论战落败时还有师友点拨替你补回 2 点灵感。\n\n本局战绩与图鉴照常记录。若你已熟悉玩法，也可随时关闭保护，直接按标准难度对局。',
+      button: '知道了，开始对局',
+      close: '我是老手，直接按标准难度',
+      closeConfirm: '关闭后，本局剩余场次将立即按标准难度进行，不再提供首败灵感补回。\n确定关闭吗？'
     }
   },
   prologue: {
     title: '初入科场',
-    text: '你有这么一段模糊的记忆：你来自于所谓的“现代世界”，你或许曾富甲一方，却感到生活寡淡无味，于是抛尽家财，出海寻访；也或许一贫如洗，为虚无缥缈的救赎凭片板到海上流浪；又或许只过着柴米油盐的生活，却在某日下定决心，去寻找那个世外仙源——总之，共同点是，你最终来到了『桃花岛』。岛上的仙人听你说明来意，默然无言，只往你头上一点，你便感觉周围的景物变成万千碎片，万千尘埃，像被狂风割裂，吹散，又重组成了新的场景。“待到种种妄念破灭，自可殿试见我，可涤尔灵台。”你到了蒙学馆，变成了一个小童生。其后十年潜心，你逐渐分不清那段模糊的记忆是真实存在，还只是一段怪谈般的梦境。总之，眼前科举将启，十载寒窗已到迎来回报的时刻，只待踏上征途，一上科场，便一鸣惊人。',
-    button: '踏上征途'
+    text: '你总记得一场旧梦：自己曾乘船渡海，误入一座桃花盛开的岛屿。岛上仙人听罢来意，只伸指在你额前一点，眼前山水便化作蒙学馆的书案，耳边留下一句：“待你历尽科场，殿试之上自会重逢。”\n\n转眼寒窗十年，旧梦真假早已无从细辨。今日科场开考，你收拾笔墨走出童生铺，这一路的诗文与取舍，就从脚下第一格开始。',
+    button: '动身赶考'
   },
   zeitgeist: {
-    kind: '当 朝 文 风',
-    title: '风 潮 既 起',
-    lead: '本局科场，文运所钟于二事。临场择题用体，可顺势而行：',
-    note: '若某场题目恰为热点题材、又用得势文体，二者叠加生效。文运在手，善用之可事半功倍。',
-    button: '谨记于心'
+    kind: '本 局 风 潮',
+    title: '当 朝 所 重',
+    lead: '本局科场偏重以下一项题材与一种文风，论战撞上即可额外加分：',
+    note: '同一场同时命中热点题材与得势文风时，两项加成一起生效。',
+    button: '记下了'
   },
   stageChange: {
-    kind: '科 场 叙 事',
+    kind: '晋 阶 路 程',
     names: { xiucai: '秀才', juren: '举人', jinshi: '进士' },
     titleTpl: '{name}阶段 · 晋阶试',
     buttonTpl: '进入{name}阶段',
-    default: '基础功名已立。接下来的道路会逐渐收紧，先前积下的文心与选择，将在新的试场中显出分量。',
-    middle: '外圈的试炼已尽。你将踏入中圈，补给不再唾手可得，真正的论战与奇遇正在前方等候。',
-    inner: '中圈的取舍已经定稿。内圈只给成熟的构筑留下位置，每一场论战都将逼你证明为何能走到这里。'
+    default: '初试已过，你拿到了秀才功名。往后的对手各有拿手招数，出题前多留意他们的破绽。',
+    middle: '外圈走完，你踏入中圈。沿途恢复灵感的格子变少，每次追加骰子和修习都要留点余量。',
+    inner: '中圈已过，金殿就在内圈尽头。接下来的对手实力更强，先看清克制条件再落笔。'
   },
   lap2Intro: {
     title: '会试圈 · 再入科场',
-    text: '童生圈的试炼渐远，你已不再只是初入科场的稚子。\n\n棋盘上的路重新展开，题目更深，对手也将换作秀才与举人之间的较量。前方的每一步，都在检验十年寒窗积下的根基。\n\n收束心神，继续向前；待绕过会试圈，金殿之门便会在尽头开启。',
+    text: '外圈试炼已过，棋盘进入会试圈。\n\n接下来的题目更深，对手也会换作秀才与举人。算好手头灵感稳步推进，走完这一圈便是殿试。',
     button: '进入会试圈'
   },
   hiddenFinal: {
     invite: {
       kind: '桃 源 终 卷', title: '金榜之外，尚有一问',
-      text: '殿门外桃花逆风而开，一条从未见过的小径浮出水面。桃花仙人陈之微正在终圈等你交最后一卷。',
-      enterButton: '循花入终圈', declineButton: '止步金榜'
+      text: '殿门外桃花迎风盛开，花影间浮出一条未曾见过的小径。桃花仙人陈之微正在终圈等你交最后一卷。',
+      enterButton: '走花径入终圈', declineButton: '止步金榜'
     },
     victory: {
       kind: '桃 花 仙 人', title: '此心已过万重山',
-      text: '陈之微收起终卷：“能收万卷于胸中，又不为万卷所役，方算真正走出桃源。”',
+      text: '陈之微收起终卷：“读过万卷还能写自己的话，才算走出了桃源。”',
       button: '携一枝桃花归去'
     },
     defeat: {
       kind: '桃 源 留 问', title: '终卷未竟',
-      text: '陈之微并未收走你的金榜：“此问不必今日作答。”终圈仍在那里，等下一次更从容的来路。',
+      text: '陈之微将金榜还到你手中：“这一问留到下次再答也不迟。”终圈仍在原处，等你下回再来。',
       button: '记下此问'
     }
   }
@@ -344,11 +345,11 @@ export class Modals {
   showBowenChoice() {
     return new Promise(resolve => {
       const options = [
-        { id: 'focus', title: '专攻一体', desc: '选择诗、词或联之一，获得该文体 +3。' },
-        { id: 'broad', title: '兼收并蓄', desc: '诗、词、联各 +1，并获得一次小型奇遇。' },
-        { id: 'battle', title: '以学驭战', desc: '学力 +2、灵感 +2，下一场论战更从容。' }
+        { id: 'focus', title: '专攻一体', desc: '任选诗、词、联其中一项，该属性 +3。' },
+        { id: 'broad', title: '兼收并蓄', desc: '诗、词、联各 +1，并触发一次小型奇遇。' },
+        { id: 'battle', title: '以学驭战', desc: '学力 +2、灵感 +2，补充状态备战。' }
       ];
-      const ov = this.open(`<div class="modal scroll-frame paper bowen-choice"><div class="mtitle"><h2>博闻抉择</h2><span class="mtag">知识已成其用</span></div><div class="dianggu">腹笥既广，今当择其所用。</div><div class="opt-list">${options.map(o => `<button class="opt" data-id="${o.id}"><b>${o.title}</b><span>${o.desc}</span></button>`).join('')}</div></div>`);
+      const ov = this.open(`<div class="modal scroll-frame paper bowen-choice"><div class="mtitle"><h2>博闻抉择</h2><span class="mtag">知识已攒满</span></div><div class="dianggu">知识进度已满，请选择一项立即生效的奖励：</div><div class="opt-list">${options.map(o => `<button class="opt" data-id="${o.id}"><b>${o.title}</b><span>${o.desc}</span></button>`).join('')}</div></div>`);
       ov.querySelectorAll('[data-id]').forEach(btn => btn.addEventListener('click', () => { const id = btn.dataset.id; this.close(ov); resolve(id); }));
     });
   }
@@ -384,10 +385,15 @@ export class Modals {
       }).join('<br/><br/>')}</div>` : '';
       const conversion = typeof game.talentConversionStatus === 'function' ? game.talentConversionStatus() : null;
       const conversionBlock = conversion && conversion.enabled ? `
-        <hr class="hr-ink"/><h3>流派·问心转化</h3>
-        <div class="dianggu"><b>${esc(conversion.rule.label || '问心转化')}</b>：${esc(conversion.rule.desc || '以流派专属资源叩问文心。')}<br/>消耗 ${conversion.resourceName} ${conversion.cost}，${Math.round(conversion.chance * 100)}% 概率获得一次三选一机会；本局 ${conversion.record.attempts}/${conversion.maxAttempts} 次，本阶段 ${conversion.phaseUsed}/${conversion.phaseLimit} 次。</div>
-        <div class="opt-list"><button class="opt" data-talent-conversion ${conversion.available ? '' : 'disabled'}><b>${esc(conversion.rule.label || '问心转化')}</b><span>${conversion.available ? `投入 ${conversion.resourceName} ${conversion.cost}，叩问文心` : esc(conversion.reason)}</span></button></div>` : '';
-      const names = { study: '学力·成长', strategy: '思力·章法', manuscript: '笔力·稿本', records: '流派与记录' };
+        <hr class="hr-ink"/><h3>流派专属问心</h3>
+        <div class="dianggu"><b>${esc(conversion.rule.label || '流派问心')}</b>：${esc(conversion.rule.desc || '消耗流派资源抽取文心三选一机会。')}<br/>每次花 ${conversion.resourceName} ${conversion.cost}，${Math.round(conversion.chance * 100)}% 概率出现文心三选一（未出也会扣资源）；本局已用 ${conversion.record.attempts}/${conversion.maxAttempts} 次，本阶段已用 ${conversion.phaseUsed}/${conversion.phaseLimit} 次。</div>
+        <div class="opt-list"><button class="opt" data-talent-conversion ${conversion.available ? '' : 'disabled'}><b>${esc(conversion.rule.label || '流派问心')}</b><span>${conversion.available ? `花 ${conversion.resourceName} ${conversion.cost}，尝试抽取文心` : esc(conversion.reason)}</span></button></div>` : '';
+      const names = {
+        study: '学力·升属性',
+        strategy: '思力·定章法',
+        manuscript: '笔力·用稿页',
+        records: conversion?.available ? '流派问心·可用' : '流派问心与记录'
+      };
       const manuscriptCards = ['polish', 'publish', 'volume'].map(action => {
         const q = game.manuscriptQuote(action);
         const name = { polish: '润色', publish: '刊行', volume: '定卷' }[action];
@@ -413,6 +419,7 @@ export class Modals {
         positions[section] = box.querySelector('.ability-body').scrollTop;
         section = b.dataset.section; render(); box.querySelector('.ability-body').scrollTop = positions[section] || 0; box.querySelector(`[data-section="${section}"]`).focus({ preventScroll: true });
       }));
+      mountAbilityGuide(box);
       box.querySelectorAll('[data-focus]').forEach(b => b.addEventListener('click', () => {
         const ok = game.toggleStudyFocus(b.dataset.focus); render(ok ? '下阶段研修方向已更新。' : '至少保留一个方向，且不能超过研修位上限。');
       }));
@@ -487,11 +494,11 @@ export class Modals {
       const max = Math.max(1, Number(ef.maxValue) || 6);
       const options = Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1} 格</option>`).join('');
       const ov = this.open(`<div class="modal paper compact-modal">
-        <div class="mtitle"><h2>布局谋篇</h2><span class="mtag">回合移动定策</span></div>
-        <div class="dianggu">胸中先有丘壑，落笔方能从容。定策后，点「掷骰」即按此点数移动。</div>
+        <div class="mtitle"><h2>布局谋篇</h2><span class="mtag">指定本回合步数</span></div>
+        <div class="dianggu">先选好本回合要走几格，确认后再点棋盘底部的「掷骰」，就会按指定步数前进。</div>
         <div style="text-align:center;margin:16px 0"><select data-move-dice aria-label="指定本回合移动骰">${options}</select></div>
-        <div style="text-align:center;color:var(--mo-3);font-size:13px">本局第 ${Number((game.s.talentState && game.s.talentState.activeUses && game.s.talentState.activeUses[t.id]) || 0) + 1} 次使用，消耗灵感 ${cost}</div>
-        <div class="btn-row"><button class="btn btn-primary" data-plan ${afford ? '' : 'disabled'}>定策</button><button class="btn btn-ink" data-skip>暂不</button></div>
+        <div style="text-align:center;color:var(--mo-3);font-size:13px">本局第 ${Number((game.s.talentState && game.s.talentState.activeUses && game.s.talentState.activeUses[t.id]) || 0) + 1} 次使用，需花 ${cost} 点灵感</div>
+        <div class="btn-row"><button class="btn btn-primary" data-plan ${afford ? '' : 'disabled'}>确认定步</button><button class="btn btn-ink" data-skip>取消</button></div>
       </div>`, 'planned-move-modal');
       const finish = ok => { this.close(ov); resolve(ok); };
       ov.querySelector('[data-plan]')?.addEventListener('click', () => {
@@ -673,6 +680,7 @@ export class Modals {
         nextHtml = `<div class="up-next"><div class="up-next-h" style="color:var(--zhu)">已达满级（Lv${max}）</div></div>`;
       }
 
+      const relatedCount = (this.cfg.synergies || []).filter(sy => (sy.members || []).includes(id)).length;
       return `
         <div class="talent-card paper ${isActive ? 'act' : ''}">
           <div class="kind">${kindLine}${lvlLine}</div>
@@ -680,8 +688,8 @@ export class Modals {
           <div class="efx">${talentEffectText(current)}</div>
           ${nextHtml}
           ${btnHtml}
-          ${synergyHtml ? `<details><summary>文心联动</summary>${synergyHtml}</details>` : ''}
-          <details><summary>典故与说明</summary><div class="dianggu">${esc(personalize(current.text || '', this.playerName))}</div></details>
+          ${synergyHtml ? `<details${relatedCount > 0 && relatedCount <= 2 ? ' open' : ''}><summary>相关羁绊${relatedCount ? `（${relatedCount} 组）` : ''}</summary>${synergyHtml}</details>` : ''}
+          <details><summary>出处与说明</summary><div class="dianggu">${esc(personalize(current.text || '', this.playerName))}</div></details>
         </div>`;
     };
 
@@ -701,7 +709,7 @@ export class Modals {
           rebind();
           (ov.querySelector('[data-up]:not(:disabled)') || ov.querySelector('[data-ok]'))?.focus({ preventScroll: true });
           const current = heldTalent();
-          if (this.game.ui.toast) this.game.ui.toast(`「${current.name}」精进至 Lv${res.level}`);
+          if (this.game.ui.toast) this.game.ui.toast(`「${current.name}」已升至 Lv${res.level}`);
         } else {
           if (this.game.ui.toast) this.game.ui.toast(res.reason || '无法升级');
         }
@@ -757,16 +765,16 @@ export class Modals {
           <div class="mtitle" style="justify-content:center"><h2>${esc(cell.name)}</h2></div>
           <hr class="hr-ink"/>
           <div class="bimg" aria-hidden="true">${LANDMARK_ART[artKey] || LANDMARK_ART.yuyuan}</div>
-          <div style="font-size:17px;line-height:1.9">驻足名胜，可焚香祈愿、抽签问文心，也可由此另启一段行路。</div>
-          <div class="rewards">${count ? `先看至多 ${count} 枚文心，择一消耗 ${cost} 灵感。` : '暂时没有可选文心。'}</div>
-          <div class="warn" style="color:#923623">${curInsp < cost ? '灵感不足，暂时无法问心。' : '离开不扣灵感。'}</div>
-          ${activeRoute ? `<div class="dianggu" style="margin-top:10px;text-align:left"><b>行卷 · ${esc(activeRoute.name)}</b><br/>当前：${esc((journal.state || {}).stage || '进行中')}。名胜不会更换你的路线。</div>` : ''}
+          <div style="font-size:16.5px;line-height:1.85">到达名胜格：可以先看看文心候选再决定买不买，也可以开启一条名胜支线。</div>
+          <div class="rewards">${count ? `先看最多 ${count} 枚文心，选定 1 枚才扣 ${cost} 点灵感。` : '当前池中没有可选文心。'}</div>
+          <div class="warn" style="color:#923623">${curInsp < cost ? `当前灵感不足 ${cost} 点，暂时无法挑选文心。` : '看完不选或直接离开，都不会扣灵感。'}</div>
+          ${activeRoute ? `<div class="dianggu" style="margin-top:10px;text-align:left"><b>当前支线 · ${esc(activeRoute.name)}</b><br/>进度：${esc((journal.state || {}).stage || '进行中')}。进入名胜不会打断已有支线。</div>` : ''}
           <div class="btn-row">
-            <button class="btn btn-primary" data-go="draw" ${canDraw ? '' : 'disabled style="opacity:.45;cursor:not-allowed"'}>访胜问心</button>
-            ${canStartSideQuest ? '<button class="btn btn-ink" data-go="sidequest">入世另行</button>' : ''}
-            ${activeRoute ? '<button class="btn btn-ink" data-go="journal">查看行卷</button>' : ''}
-            ${offerPending ? '<button class="btn btn-primary" data-go="talent">行路凝心</button>' : ''}
-            <button class="btn btn-ink" data-go="leave">览胜离开</button>
+            <button class="btn btn-primary" data-go="draw" ${canDraw ? '' : 'disabled style="opacity:.45;cursor:not-allowed"'}>看文心候选（选定耗 ${cost} 灵感）</button>
+            ${canStartSideQuest ? '<button class="btn btn-ink" data-go="sidequest">开启名胜支线</button>' : ''}
+            ${activeRoute ? '<button class="btn btn-ink" data-go="journal">查看支线进度</button>' : ''}
+            ${offerPending ? '<button class="btn btn-primary" data-go="talent">领取支线文心</button>' : ''}
+            <button class="btn btn-ink" data-go="leave">直接离开（不扣灵感）</button>
           </div>
         </div>`);
       ov.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
@@ -782,10 +790,10 @@ export class Modals {
       if (!list.length) { resolve(''); return; }
       const ov = this.open(`
         <div class="modal scroll-frame paper scenic-pick-modal">
-          <div class="mtitle" style="justify-content:center"><h2>入 世 另 行</h2></div><hr class="hr-ink"/>
-          <div class="scenic-pick-intro">此行将锁定一条支线，并放弃本次文心抽取。不是另开地图，而是让之后的一次取舍与一场论战照见你的来路。</div>
-          <div class="scenic-pick-list">${list.map(route => `<button class="scenic-pick-card talent-card paper" data-route="${esc(route.id)}" type="button"><h3>${esc(route.name)}</h3><span class="efx">${esc((route.axis || []).join(' ↔ '))}</span><span class="dianggu">${esc(route.intro || '')}</span><span class="scenic-pick-keep">以此道启程</span></button>`).join('')}</div>
-          <div class="btn-row"><button class="btn btn-ink" data-cancel type="button">暂不承诺</button></div>
+          <div class="mtitle" style="justify-content:center"><h2>选 择 名 胜 支 线</h2></div><hr class="hr-ink"/>
+          <div class="scenic-pick-intro">选定后本局将开启这条支线（同时放弃本次名胜抽文心），后续在主线棋盘上会遇到一次专属抉择和一场支线决战。</div>
+          <div class="scenic-pick-list">${list.map(route => `<button class="scenic-pick-card talent-card paper" data-route="${esc(route.id)}" type="button"><h3>${esc(route.name)}</h3><span class="efx">${esc((route.axis || []).join(' ↔ '))}</span><span class="dianggu">${esc(route.intro || '')}</span><span class="scenic-pick-keep">开启此支线</span></button>`).join('')}</div>
+          <div class="btn-row"><button class="btn btn-ink" data-cancel type="button">暂不开启</button></div>
         </div>`, 'sidequest-route');
       const finish = value => { this.close(ov); resolve(value); };
       ov.querySelectorAll('[data-route]').forEach(btn => btn.addEventListener('click', () => finish(btn.dataset.route)));
@@ -840,7 +848,7 @@ export class Modals {
     const merit = Math.max(1, Number(meta.merit) || 1);
     return new Promise(resolve => {
       const carryText = meta.canCarry ? `灵感 -${meta.cost}，本场最终作品得分 +${merit === 2 ? 10 : 6}%` : (meta.lateNoCarry ? '此行来得太晚，只能留下回声' : `灵感需保留至少 ${Number(meta.cost) + 1} 点`);
-      const ov = this.open(`<div class="modal scroll-frame paper" style="width:min(620px,calc(100vw - var(--safe-left) - var(--safe-right) - 24px));text-align:center"><div class="kind">终 局 问 心</div><div class="title-ink" style="font-size:36px">${esc(route.finalLabel || route.name || '终问')}</div><hr class="hr-ink"/><div style="font-size:16px;line-height:1.95">你此前走过的路，要成为此刻的锋芒，还是成为放下锋芒后的余裕？</div><div class="pick-row" style="margin-top:16px"><button class="pick" data-final="carry" ${meta.canCarry ? '' : 'disabled style="opacity:.45"'}><div class="pn">携道赴问</div><div class="pv">${esc(carryText)}</div></button><button class="pick" data-final="release"><div class="pn">放下此道</div><div class="pv">恢复灵感 ${merit === 2 ? 4 : 2}，不获终战得分加成</div></button></div></div>`, 'sidequest-final');
+      const ov = this.open(`<div class="modal scroll-frame paper" style="width:min(620px,calc(100vw - var(--safe-left) - var(--safe-right) - 24px));text-align:center"><div class="kind">支 线 终 选</div><div class="title-ink" style="font-size:36px">${esc(route.finalLabel || route.name || '终问')}</div><hr class="hr-ink"/><div style="font-size:16px;line-height:1.95">殿试在即，你要把这段支线经历化为终战加成，还是放下来换回几点灵感？</div><div class="pick-row" style="margin-top:16px"><button class="pick" data-final="carry" ${meta.canCarry ? '' : 'disabled style="opacity:.45"'}><div class="pn">带入殿试加分</div><div class="pv">${esc(carryText)}</div></button><button class="pick" data-final="release"><div class="pn">放下并回灵感</div><div class="pv">立即恢复灵感 ${merit === 2 ? 4 : 2} 点，不加殿试得分</div></button></div></div>`, 'sidequest-final');
       const finish = value => { this.close(ov); resolve(value); };
       ov.querySelectorAll('[data-final]').forEach(btn => btn.addEventListener('click', () => { if (!btn.disabled) finish(btn.dataset.final); }));
     });
@@ -863,12 +871,12 @@ export class Modals {
         </button>`).join('');
       const ov = this.open(`
         <div class="modal scroll-frame paper scenic-pick-modal">
-          <div class="mtitle" style="justify-content:center"><h2>${esc(meta.title || '访 胜 · 三签择一')}</h2></div>
+          <div class="mtitle" style="justify-content:center"><h2>${esc(meta.title || '名 胜 · 挑 选 文 心')}</h2></div>
           <hr class="hr-ink"/>
-          <div class="scenic-pick-intro">${esc(meta.intro || (count === 3 ? '三张文心已现，请择一收入囊中；其余两张将自动弃置。' : `当前文心池仅余 ${count} 张，择一收入囊中；未选文心将自动弃置。`))}</div>
-          <div class="scenic-pick-cost">${esc(meta.costText || `确认选择后消耗灵感 ${Number(meta.cost) || 0} 点`)}</div>
+          <div class="scenic-pick-intro">${esc(meta.intro || (count === 3 ? '从以下 3 枚文心中任选 1 枚带走，其余自动放弃。' : `当前池中还有 ${count} 枚可选文心，任选 1 枚带走。`))}</div>
+          <div class="scenic-pick-cost">${esc(meta.costText || `点选一枚即消耗 ${Number(meta.cost) || 0} 点灵感；点下方放弃不扣灵感`)}</div>
           <div class="scenic-pick-list">${cards}</div>
-          <div class="btn-row"><button class="btn btn-ink" data-cancel type="button">${esc(meta.cancelText || '暂不取签')}</button></div>
+          <div class="btn-row"><button class="btn btn-ink" data-cancel type="button">${esc(meta.cancelText || '不选了（不扣灵感）')}</button></div>
         </div>`, 'scenic-pick');
       let done = false;
       const finish = value => {
@@ -889,14 +897,14 @@ export class Modals {
     const hasChoices = choices.length > 0;
     const isOnce = (card.effect || {}).type === 'next_battle_pct';
     const choiceList = hasChoices ? `
-        <div class="sky-choice-title">应势一念 · 请择其一</div>
+        <div class="sky-choice-title">可选一项应对方式</div>
         <div class="sky-choice-list">${choices.map(c => `
           <button class="sky-choice" data-choice="${esc(c.id)}" type="button">
-            <b>${esc(c.name || c.id)}</b><span>${esc(c.desc || '')}</span>${Number(c.effect && c.effect.cost) > 0 ? `<em class="sky-choice-cost">消耗构思 ${Number(c.effect.cost)}</em>` : ''}
+            <b>${esc(c.name || c.id)}</b><span>${esc(c.desc || '')}</span>${Number(c.effect && c.effect.cost) > 0 ? `<em class="sky-choice-cost">花构思 ${Number(c.effect.cost)}</em>` : ''}
           </button>`).join('')}</div>` : '';
     const buttons = hasChoices
-      ? '<button class="btn btn-ink" data-cancel>顺其自然</button>'
-      : '<button class="btn btn-ink" data-ok>观星毕</button>';
+      ? '<button class="btn btn-ink" data-cancel>不额外应对</button>'
+      : '<button class="btn btn-ink" data-ok>知道了</button>';
     const ov = this.open(`
       <div class="talent-card paper" style="border-color:#7f95cf;box-shadow:0 16px 40px rgba(0,0,0,.5),0 0 34px rgba(127,149,207,.55)">
         <div class="kind">天象　${isOnce ? '下一场论战 · 一次性' : `持续 ${card.turns || 6} 回合`}</div>
@@ -1017,12 +1025,12 @@ export class Modals {
         <div class="zg-row">
           <div class="zg-k">热点题材</div>
           <div class="zg-v">「${esc(themeName)}」</div>
-          <div class="zg-d">凡涉此题材之论战，不论用何文体，得分 <b class="up">+${themeBonus}%</b></div>
+          <div class="zg-d">遇到该题材时，无论选哪种文体，得分 <b class="up">+${themeBonus}%</b></div>
         </div>
         <div class="zg-row">
-          <div class="zg-k">得势文体</div>
+          <div class="zg-k">得势文风</div>
           <div class="zg-v">「${esc(mannerName)}」</div>
-          <div class="zg-d">无论何题材，凡用此文体者，得分 <b class="up">+${mannerBonus}%</b></div>
+          <div class="zg-d">论战选用该文风时，无论什么题材，得分 <b class="up">+${mannerBonus}%</b></div>
         </div>
         <div class="zg-note">${esc(N.note)}</div>
         <div class="btn-row"><button class="btn btn-primary" data-ok>${esc(N.button)}</button></div>
@@ -1149,32 +1157,23 @@ export class Modals {
     return new Promise(resolve => {
       const ov = this.open(`
         <div class="modal paper name-prompt" style="width:min(440px,calc(100vw - var(--safe-left) - var(--safe-right) - 24px));text-align:center">
-          <div class="mtitle"><h2>為 自 己 起 名</h2></div>
+          <div class="mtitle"><h2>填写本局名号</h2></div>
           <hr class="hr-ink"/>
-          <div style="font-size:15px;line-height:1.95;color:var(--mo-3)">
-            科场之路，先有一名号。<br/>留空不填，则叙事仍以「你」自称。</div>
-          <div style="
-            margin-top:14px;padding:11px 14px;border-radius:10px;
-            border:1px dashed rgba(120,100,70,.42);background:rgba(255,250,232,.28);
-            font-family:var(--font-kai);font-size:13.5px;line-height:1.9;color:var(--mo-2);
-            letter-spacing:.08em;text-align:center">
-            古人起名，往往与<span style="color:var(--zhu);font-weight:600">「流派」</span>相映<br/>
-            <span style="color:#4a6fa5">博闻</span>士&emsp;·&emsp;<span style="color:#7a5c8a">奇士</span>&emsp;·&emsp;<span style="color:#8b5e3c">辞宗</span><br/>
-            <span style="font-size:12px;color:var(--mo-3);letter-spacing:.06em">或依师门、或缘志向、或取自所好——只求一个你的名字</span>
-          </div>
+          <div style="font-size:15px;line-height:1.85;color:var(--mo-2)">
+            给自己起个赴考名号（可随时留空，留空时游戏内用「你」称呼）。</div>
           <input id="nameInput" class="name-input" type="text" maxlength="12" autocomplete="off"
-            placeholder="例如：青莲居士（最多 12 字）" value="${esc(defaultName)}"
+            placeholder="例如：青莲居士（最多 12 字，可留空）" value="${esc(defaultName)}"
             style="width:100%;box-sizing:border-box;margin-top:14px;padding:11px 14px;font-size:18px;
               font-family:var(--font-kai);text-align:center;border:1px solid var(--mo-3);
               border-radius:10px;background:rgba(255,255,255,.72);color:var(--mo)" />
           <div style="display:flex;justify-content:space-between;align-items:center;
             margin-top:7px;padding:0 4px;font-size:12px;color:var(--mo-3);letter-spacing:.04em">
-            <span>回车即可开局</span>
+            <span>按回车可直接开局</span>
             <span id="nameCount" style="font-family:var(--font-song);font-variant-numeric:tabular-nums">0 / 12</span>
           </div>
           <div class="btn-row" style="margin-top:16px">
             <button class="btn btn-ink" data-back>返回</button>
-            <button class="btn btn-primary" data-go>就此开局</button>
+            <button class="btn btn-primary" data-go>开始对局</button>
           </div>
         </div>`, 'namePrompt');
 
@@ -1321,15 +1320,15 @@ export function skyEffectText(card) {
 export function mentorAidCardHTML(out = {}) {
   const hit = !!(out && out.mech && out.mech.wea && out.mech.wea.hit);
   const lossLine = hit
-    ? '本场已命中对手公开破绽，惜乎整体仍逊一筹。'
-    : '本场主要失分：未充分借对手公开破绽之力。';
+    ? '本场已命中对手公开破绽，但基础属性或骰点仍差一些。'
+    : '本场主要失分：未针对对手公开破绽来选文体或文风。';
   return `
     <div class="ob-review-card">
       <div class="ob-rc-title">师 友 点 拨</div>
-      <div class="ob-rc-body">此战虽败，你已经有所领悟。</div>
-      <div class="ob-rc-gains">师友替你补回灵感 <b>2</b></div>
+      <div class="ob-rc-body">首场失利不要紧，已替你补回一点状态。</div>
+      <div class="ob-rc-gains">补回灵感 <b>2</b> 点</div>
       <div class="ob-rc-loss">${esc(lossLine)}</div>
-      <div class="ob-rc-next">下一场先查看对手研判（公开破绽），再决定是否追加灵感骰。</div>
+      <div class="ob-rc-next">下一场先看清「克制」提示选对文体，点数够用就及时收笔。</div>
     </div>`;
 }
 

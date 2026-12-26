@@ -95,13 +95,13 @@ function reasonFor(session, out, summary) {
   const sig = session.npc?.mech?.signature;
   const name = (sig?.main || sig)?.name;
   if (wea?.hit && name && out.mech?.tri?.level === 'main') {
-    if (wea.retention === 0) return `你用${R.STYLE_NAMES[out.style]}破招，「${name}」未生效。`;
-    if (wea.retention > 0 && wea.retention < 1) return `你抓住了破绽，「${name}」只保留 ${pct(wea.retention)}% 的效果。`;
+    if (wea.retention === 0) return `你用${R.STYLE_NAMES[out.style]}体克制对手，「${name}」未生效。`;
+    if (wea.retention > 0 && wea.retention < 1) return `你命中了对手破绽，「${name}」只剩 ${pct(wea.retention)}% 效果。`;
   }
-  if (wea?.hit) return `你用${R.STYLE_NAMES[out.style]}命中了对手的破绽。`;
-  if (summary.fixed != null) return `本场固定发挥，灵感骰计 ${summary.fixed} 分。`;
-  if (summary.raw.length > 1) return `追加耗费 ${summary.spent} 灵感，骰面 +${summary.pct}%，追加使作品另加 ${summary.extraPct}%。`;
-  return `你以单骰收笔，${out.style === 'shi' ? '「一气」' : ''}骰面加成 ${summary.pct}%，没有追加花费。`;
+  if (wea?.hit) return `你用${R.STYLE_NAMES[out.style]}体命中了对手破绽。`;
+  if (summary.fixed != null) return `本场使用固定骰，灵感骰直接计 ${summary.fixed} 分。`;
+  if (summary.raw.length > 1) return `追加花费 ${summary.spent} 灵感，骰面 +${summary.pct}%，追加另使作品 +${summary.extraPct}%。`;
+  return `你只用 1 枚骰收笔，${out.style === 'shi' ? '触发诗体「一气」，' : ''}骰面 +${summary.pct}%，省下了追加灵感。`;
 }
 
 // 每个会话只有一个指令入口。revision 是呈现此按钮时的版本，旧按钮不能再扣费。
@@ -122,8 +122,8 @@ export function createBattleDice(game, session) {
     const effects = session.usedActive.map(t => t.effect || {});
     const fixed = effects.some(ef => ef.type === 'fixed_dice');
     const blocked = effects.some(ef => ef.type === 'dice_transform' && ef.mode === 'first_floor');
-    const reason = fixed ? '固定骰不可追加' : blocked ? '本场禁止追加' : count >= max ? '已达追加上限'
-      : left < cost ? `灵感不足，需 ${cost}` : '';
+    const reason = fixed ? '本场固定骰，不可追加' : blocked ? '文心限制本场不能追加' : count >= max ? '已达本场追加上限'
+      : left < cost ? `灵感不足（需 ${cost} 点）` : '';
     const pred = raw.length ? diceProfile(game, session, style, raw) : null;
     const mod = n => fixed ? 0 : pct(session.extraDicePct(n));
     const t = talents().find(isPolarize);
@@ -134,10 +134,10 @@ export function createBattleDice(game, session) {
     const nextPct = mod(count + (chain ? 2 : 1));
     const detail = pred?.profile.pctDetail || '';
     const advice = !canExtra ? reason : [
-      style === 'shi' && count === 0 ? '追加后不再按单骰「一气」计分' : '',
-      chain ? '文心会自动再掷一枚' : '',
-      `追加后作品共加 ${nextPct}%，新骰点数随机`
-    ].filter(Boolean).join('。');
+      style === 'shi' && count === 0 ? '追加后会失去诗体单骰「一气」加成' : '',
+      chain ? '文心会免费多送 1 枚骰' : '',
+      `追加后作品额外 +${nextPct}%，新骰点数随机`
+    ].filter(Boolean).join('；');
     return {
       revision, raw: raw.slice(), pips: pred?.dicePips || [], count, max, left, cost,
       after: canExtra ? left - cost : null, canExtra, reason, polarize, advice,

@@ -29,7 +29,7 @@ export function albumEffectSummary(effect) {
   const reward = effect.type === 'pct' ? `作品加成 +${Number((value * 100).toFixed(2))}%`
     : `${{ inspiration: '灵感', inspirationMax: '灵感上限', insight: '心得', manuscript: '稿页', strategy: '构思', studySlot: '研修位', techniqueXp: '技法经验' }[effect.type] || effect.type} +${value}`;
   const note = ['inspiration', 'insight', 'manuscript', 'strategy'].includes(effect.type) ? (effect.type === 'inspiration' ? '（基础收益，实际受流派与上限影响）' : '（受资源上限限制）')
-    : effect.type === 'studySlot' ? '（受研修位上限限制）' : effect.type === 'pct' ? '（不是最终总分同比增加）'
+    : effect.type === 'studySlot' ? '（受研修位上限限制）' : effect.type === 'pct' ? '（计入作品加成项）'
     : effect.type === 'techniqueXp' ? '（用于技法进展，不直接增加战斗得分）' : '';
   return `${conditions.filter(Boolean).join(' · ')}：${reward}${note}`;
 }
@@ -98,7 +98,7 @@ export class AlbumUI {
           <div class="subtitle" style="text-align:center;margin-top:4px">
             流派「${esc(o.schoolName || '—')}」已定　·　最多携带 ${Album.LOADOUT_MAX} 张传世名篇；携带后才生效：基础奖励开局获得，分支效果按条件触发
           </div>
-          <div class="lo-tip">已解锁 ${unlockedCount} / ${this.cards.length} 篇；未解锁者仅存剪影，达成条件后自现真容。</div>
+          <div class="lo-tip">已解锁 ${unlockedCount} / ${this.cards.length} 篇；未解锁的名篇可在卡面查看达成条件。</div>
         </div>
         <div class="lo-scroll">
           <div class="album-grid">${grid}</div>

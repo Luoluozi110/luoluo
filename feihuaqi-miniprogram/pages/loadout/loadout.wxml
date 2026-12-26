@@ -6,7 +6,7 @@
   </view>
 
   <view wx:if="{{unlockedCount === 0}}" class="lo__empty">
-    尚无解锁的传世名篇。名篇由跨局战绩解锁——下面是每一张的来历，先挑一个方向去闯。
+    还没有解锁传世名篇。完成对局即可逐步解锁，下方可以提前查看每张名篇的达成条件。
   </view>
 
   <view class="lo__list">
@@ -56,18 +56,18 @@
   </view>
 
   <view class="lo__name">
-    <view class="lo__name-label">为自己起个名号</view>
+    <view class="lo__name-label">填写本局名号（可留空）</view>
     <input
       class="lo__name-input"
       value="{{playerName}}"
-      placeholder="留空则以「无名氏」开局"
+      placeholder="最多 12 字，留空默认用「你」称呼"
       maxlength="12"
       bindinput="onNameInput"
     />
   </view>
 
   <view class="lo__actions">
-    <view class="fh-btn" bindtap="back">返回选流派</view>
-    <view class="fh-btn fh-btn--primary" bindtap="start">就此开卷</view>
+    <view class="fh-btn" bindtap="back">返回改选流派</view>
+    <view class="fh-btn fh-btn--primary" bindtap="start">开始对局</view>
   </view>
 </view>

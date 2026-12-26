@@ -18,7 +18,7 @@ const FALLBACK_ENDINGS = Object.freeze({
   palace: { line: '未署榜首之名，也已写成自己的来路。', seal: '行卷有痕' },
   turnlimit: { line: '时辰催卷，未尽之意留待来日。', seal: '余墨待续' },
   fengbi: { line: '灵思暂歇，纸上所得仍可珍藏。', seal: '墨意犹存' },
-  taoyuan: { line: '万卷归心之后，脚下的路不再由棋盘标明。', seal: '桃源出卷' },
+  taoyuan: { line: '万卷收于心间，往后的路再由自己落笔。', seal: '桃源出卷' },
   secret_loss: { line: '金榜已定，桃源一问留待下卷。', seal: '花笺留问' },
   default: { line: '一局既终，沿途取舍都已成章。', seal: '此卷已成' }
 });
@@ -305,7 +305,7 @@ export function buildEndScroll(poetryState, config, context = {}) {
     || firstSentence(context.sideQuestEpilogue)
     || firstSentence(context.narrativeEpilogue)
     || cleanText(config && config.noteFallback, 80)
-    || '一路所得没有另立库存，都已收进这几句里。';
+    || '一路的诗文与取舍，都收进这几行字里了。';
   const note = `${facts.length ? `${facts.join('，')}。` : ''}${echo}`;
   const lines = selected.map(line => ({
     chapter: line.chapter, id: cleanId(line.id), text: cleanText(line.text),

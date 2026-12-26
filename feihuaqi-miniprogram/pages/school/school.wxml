@@ -1,10 +1,10 @@
 <view class="school">
   <view class="school__head">
     <view class="school__title">选择流派</view>
-    <view class="school__sub">流派决定开局的文风根底与修习路数</view>
+    <view class="school__sub">不同流派决定开局属性、初始文心与专属问心方式</view>
   </view>
 
-  <view wx:if="{{loading}}" class="school__loading">正在展开卷轴…</view>
+  <view wx:if="{{loading}}" class="school__loading">正在加载流派…</view>
 
   <view wx:else class="school__list">
     <view
@@ -17,7 +17,7 @@
     >
       <view class="school__name">{{item.name}}</view>
       <view wx:if="{{item.desc}}" class="school__desc">{{item.desc}}</view>
-      <view class="school__enter">择此入门 ›</view>
+      <view class="school__enter">选定此派 ›</view>
     </view>
   </view>
 

@@ -3,11 +3,11 @@
   <view class="menu__sub">{{greeting}}</view>
 
   <view class="menu__group">
-    <view class="fh-btn fh-btn--primary" bindtap="startGame">开始游戏</view>
+    <view class="fh-btn fh-btn--primary" bindtap="startGame">开始新对局</view>
     <view class="fh-btn {{hasRun ? '' : 'fh-btn--disabled'}}" bindtap="continueGame">
-      继续游戏
+      继续上局
     </view>
-    <view class="fh-btn" data-key="tutorial" bindtap="openSub">入门卷</view>
+    <view class="fh-btn" data-key="tutorial" bindtap="openSub">入门指引</view>
     <view class="fh-btn" data-key="settings" bindtap="openSub">设置</view>
     <view class="fh-btn" bindtap="openRank">排行榜</view>
   </view>

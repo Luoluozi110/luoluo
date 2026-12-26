@@ -132,6 +132,6 @@ test('未披露的文体和文风不会混入公开提示',()=>{
   const npc=cfg.npcs[0].npcs[0];
   const hidden=intentHint(npc,{style:'ci',manner:'secret',styleDisclosed:false,mannerDisclosed:false},
     {styleNames:{ci:'词',shi:'诗'},mannerNames:{secret:'未揭文风'}});
-  assert.ok(!hidden.some(h=>h.tag==='行藏'||h.tag==='立意'));
+  assert.ok(!hidden.some(h=>['行藏','立意','对手打算','偏好文风'].includes(h.tag)));
   assert.doesNotMatch(JSON.stringify(hidden),/未揭文风/);
 });

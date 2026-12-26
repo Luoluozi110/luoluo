@@ -14,7 +14,7 @@
       <text class="hud__turn">回合 {{vm.turn}}</text>
     </view>
 
-    <view wx:if="{{vm.passiveCount || vm.activeCount}}" class="hud__tools" bindtap="openTalents">文心 {{vm.passiveCount + vm.activeCount}} · 查看与精进</view>
+    <view wx:if="{{vm.passiveCount || vm.activeCount}}" class="hud__tools" bindtap="openTalents">文心 {{vm.passiveCount + vm.activeCount}} · 查看与升级</view>
     <view class="hud__insp">
       <text class="hud__label">灵感</text>
       <view class="hud__bar">
@@ -51,22 +51,22 @@
     <view class="fh-btn" bindtap="backToMenu">返回菜单</view>
   </view>
   <view wx:elif="{{!summary && !dialog}}" class="actions">
-    <view class="fh-btn fh-btn--primary" bindtap="nextTurn">{{busy ? '推演中…' : '下一步'}}</view>
-    <view class="fh-btn" bindtap="autoRun">{{running ? '推演中…' : '自动行棋至下次选择'}}</view>
-    <view class="fh-btn" bindtap="backToMenu">返回</view>
+    <view class="fh-btn fh-btn--primary" bindtap="nextTurn">{{busy ? '行棋中…' : '掷骰走一步'}}</view>
+    <view class="fh-btn" bindtap="autoRun">{{running ? '行棋中…' : '连走至下次选择'}}</view>
+    <view class="fh-btn" bindtap="backToMenu">返回菜单</view>
   </view>
 
   <view wx:if="{{talents}}" class="dlg">
     <view class="dlg__panel">
-      <view class="dlg__title">文心精进 · 灵感 {{vm.inspiration}}</view>
+      <view class="dlg__title">文心查看与升级 · 当前灵感 {{vm.inspiration}}</view>
       <view class="dlg__opt" wx:for="{{talents}}" wx:key="id">
-        <view>{{item.name}} · {{item.level}} 级</view>
+        <view>{{item.name}} · Lv{{item.level}}</view>
         <view class="dlg__hint">{{item.desc}}</view>
-        <view wx:if="{{item.next}}" class="dlg__hint">下一级 · {{item.next}}</view>
-        <view wx:if="{{item.available}}" class="dlg__btn" data-id="{{item.id}}" data-level="{{item.level}}" bindtap="upgrade">升一级 · 耗 {{item.cost}} 灵感，余 {{item.after}}</view>
+        <view wx:if="{{item.next}}" class="dlg__hint">下一级：{{item.next}}</view>
+        <view wx:if="{{item.available}}" class="dlg__btn" data-id="{{item.id}}" data-level="{{item.level}}" bindtap="upgrade">升一级（花 {{item.cost}} 灵感，余 {{item.after}}）</view>
         <view wx:else class="dlg__hint">{{item.reason}}</view>
       </view>
-      <view class="dlg__confirm fh-btn fh-btn--primary" bindtap="closeTalents">回到棋盘</view>
+      <view class="dlg__confirm fh-btn fh-btn--primary" bindtap="closeTalents">返回棋盘</view>
     </view>
   </view>
 
@@ -85,7 +85,7 @@
           data-index="{{item.index}}"
           data-request="{{dialog.requestId}}" bindtap="selectOption"
         >{{item.text}}</view>
-        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">落笔作答</view>
+        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">确认作答</view>
       </block>
 
       <!-- 奇遇 -->
@@ -102,7 +102,7 @@
           <text>{{item.text}}</text>
           <text wx:if="{{item.desc}}" class="dlg__opt-desc">{{item.desc}}</text>
         </view>
-        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">就此决定</view>
+        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">确认选择</view>
       </block>
 
       <!-- 天象、隐藏终局与支线选择 -->
@@ -122,18 +122,18 @@
       <!-- 博闻抉择 -->
       <block wx:elif="{{dialog.key === 'bowen'}}">
         <view class="dlg__title">博闻抉择</view>
-        <view class="dlg__scenario">所积所学，可作何种取舍？</view>
-        <view class="dlg__opt {{dialog.selected === 0 ? 'dlg__opt--on' : ''}}" data-index="0" data-request="{{dialog.requestId}}" bindtap="selectOption">专攻一体</view>
-        <view class="dlg__opt {{dialog.selected === 1 ? 'dlg__opt--on' : ''}}" data-index="1" data-request="{{dialog.requestId}}" bindtap="selectOption">以学驭战</view>
-        <view class="dlg__opt {{dialog.selected === 2 ? 'dlg__opt--on' : ''}}" data-index="2" data-request="{{dialog.requestId}}" bindtap="selectOption">兼收并蓄</view>
-        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">依此而行</view>
+        <view class="dlg__scenario">知识进度已满，请选择一项立即生效的奖励：</view>
+        <view class="dlg__opt {{dialog.selected === 0 ? 'dlg__opt--on' : ''}}" data-index="0" data-request="{{dialog.requestId}}" bindtap="selectOption">专攻一体（任选一类文体 +3）</view>
+        <view class="dlg__opt {{dialog.selected === 1 ? 'dlg__opt--on' : ''}}" data-index="1" data-request="{{dialog.requestId}}" bindtap="selectOption">以学驭战（学力 +2、灵感 +2）</view>
+        <view class="dlg__opt {{dialog.selected === 2 ? 'dlg__opt--on' : ''}}" data-index="2" data-request="{{dialog.requestId}}" bindtap="selectOption">兼收并蓄（诗词联各 +1 并触发小奇遇）</view>
+        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">确认选择</view>
       </block>
 
       <!-- 文心替换 -->
       <block wx:elif="{{dialog.key === 'replaceTalent'}}">
         <view class="dlg__title">新得文心 · {{dialog.view.incoming.name}}</view>
         <view wx:if="{{dialog.view.incoming.desc}}" class="dlg__scenario">{{dialog.view.incoming.desc}}</view>
-        <view class="dlg__hint">文心已满，选择要替换的一枚</view>
+        <view class="dlg__hint">文心槽位已满，点选一枚旧文心替换掉，或直接放弃新文心</view>
         <view
           class="dlg__opt {{dialog.selected === item.index ? 'dlg__opt--on' : ''}}"
           wx:for="{{dialog.view.owned}}"
@@ -141,27 +141,28 @@
           data-index="{{item.index}}"
           data-request="{{dialog.requestId}}" bindtap="selectOption"
         >{{item.name}}</view>
-        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">定夺</view>
+        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">确认替换</view>
         <view class="fh-btn" data-request="{{dialog.requestId}}" bindtap="cancelChoice">放弃新文心</view>
       </block>
 
       <!-- 战斗台 -->
       <block wx:elif="{{dialog.key === 'battle'}}">
         <view class="dlg__title">{{dialog.view.label}}</view>
-        <view class="dlg__scenario">{{dialog.view.npcName}} · {{dialog.view.topic}}</view>
+        <view class="dlg__scenario">{{dialog.view.npcName}} · 题目「{{dialog.view.topic}}」{{dialog.view.themeName ? '（' + dialog.view.themeName + '）' : ''}}</view>
 
         <block wx:if="{{dialog.step === 'style' || dialog.step === 'manner'}}">
-          <view wx:if="{{dialog.view.actives.length}}" class="dlg__hint">主动文心 · 灵感 {{dialog.view.inspiration}}</view>
-          <view wx:for="{{dialog.view.actives}}" wx:key="id" class="dlg__btn {{item.cost > dialog.view.inspiration ? 'dlg__opt--off' : ''}}" data-id="{{item.id}}" data-request="{{dialog.requestId}}" bindtap="useBattleActive">{{item.name}} · 耗 {{item.cost}} 灵感<view class="dlg__hint">{{item.desc}}</view></view>
+          <view wx:if="{{dialog.view.actives.length}}" class="dlg__hint">主动文心（点选立即生效 · 当前灵感 {{dialog.view.inspiration}}）</view>
+          <view wx:for="{{dialog.view.actives}}" wx:key="id" class="dlg__btn {{item.cost > dialog.view.inspiration ? 'dlg__opt--off' : ''}}" data-id="{{item.id}}" data-request="{{dialog.requestId}}" bindtap="useBattleActive">{{item.name}} · 花 {{item.cost}} 灵感<view class="dlg__hint">{{item.desc}}</view></view>
         </block>
         <block wx:if="{{dialog.step === 'encounter'}}">
           <view wx:for="{{dialog.view.hints}}" wx:key="tag" class="dlg__hint">{{item.title}} · {{item.body}}</view>
-          <view class="dlg__hint">挥毫论道：审题 → 选文体 → 选风格 → 掷灵感骰 → 算分对决</view>
-          <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="battleNext">入场</view>
+          <view class="dlg__hint">流程：看克制 → 选文体 → 选文风 → 免费掷首骰（可追加）→ 算分</view>
+          <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="battleNext">看清了，选文体</view>
         </block>
 
         <block wx:elif="{{dialog.step === 'style'}}">
-          <view class="dlg__hint">选择出战文体</view>
+          <view class="dlg__hint">第 1 步：选择出战文体（分数越高越占优）</view>
+          <view wx:if="{{dialog.view.weaknessText}}" class="dlg__hint">{{dialog.view.weaknessText}}</view>
           <view
             class="dlg__opt {{!item.usable ? 'dlg__opt--off' : ''}}"
             wx:for="{{dialog.view.styles}}"
@@ -169,13 +170,14 @@
             data-key="{{item.key}}"
             data-request="{{dialog.requestId}}" bindtap="pickStyle"
           >
-            <text>{{item.name}} · {{item.score}}</text>
+            <text>{{item.name}} · 格律分 {{item.score}}</text>
             <text class="dlg__opt-desc">{{item.hint}}</text>
           </view>
         </block>
 
         <block wx:elif="{{dialog.step === 'manner'}}">
-          <view class="dlg__hint">选择文风（相性越高越得势）</view>
+          <view class="dlg__hint">第 2 步：选择文风（百分比越高加分越多）</view>
+          <view wx:if="{{dialog.view.weaknessText}}" class="dlg__hint">{{dialog.view.weaknessText}}</view>
           <view
             class="dlg__opt"
             wx:for="{{dialog.view.manners}}"
@@ -183,12 +185,13 @@
             data-key="{{item.key}}"
             data-request="{{dialog.requestId}}" bindtap="pickManner"
           >
-            <text>{{item.name}} · 相性 {{item.affinity}}</text>
+            <text>{{item.name}} · 相性 {{item.affinityPct || item.affinity}}</text>
           </view>
         </block>
 
         <block wx:elif="{{dialog.step === 'dice'}}">
-          <view class="dlg__hint">灵感 {{dialog.dice.left}} · 已追加 {{dialog.dice.count}} / {{dialog.dice.max}}</view>
+          <view class="dlg__hint">当前灵感 {{dialog.dice.left}} · 已追加 {{dialog.dice.count}} / {{dialog.dice.max}}</view>
+          <view wx:if="{{dialog.view.weaknessText}}" class="dlg__hint">{{dialog.view.weaknessText}}</view>
           <view wx:if="{{!dialog.dice.raw.length}}" class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" data-rev="{{dialog.dice.revision}}" bindtap="rollDice">免费掷首骰</view>
           <block wx:else>
             <view class="dlg__pips">
@@ -198,9 +201,9 @@
             <view wx:else class="dlg__score">骰面 +{{dialog.dice.pct}}% · 追加使作品 +{{dialog.dice.extraPct}}%</view>
             <view class="dlg__hint">{{dialog.dice.detail}}</view>
             <view class="dlg__hint">{{dialog.dice.advice}}</view>
-            <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" data-rev="{{dialog.dice.revision}}" bindtap="finishBattle">收笔 · 保留 {{dialog.dice.left}} 灵感</view>
-            <view wx:if="{{dialog.dice.canExtra}}" class="dlg__btn" data-request="{{dialog.requestId}}" data-rev="{{dialog.dice.revision}}" bindtap="extraDice">追加一骰 · 耗 {{dialog.dice.cost}} 灵感，余 {{dialog.dice.after}}</view>
-            <view wx:if="{{dialog.dice.polarize}}" class="dlg__btn" data-request="{{dialog.requestId}}" data-rev="{{dialog.dice.revision}}" bindtap="polarizeDice">{{dialog.dice.polarize.name}} · 耗 {{dialog.dice.polarize.cost}} 灵感</view>
+            <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" data-rev="{{dialog.dice.revision}}" bindtap="finishBattle">收笔结算（不花灵感 · 留 {{dialog.dice.left}} 点）</view>
+            <view wx:if="{{dialog.dice.canExtra}}" class="dlg__btn" data-request="{{dialog.requestId}}" data-rev="{{dialog.dice.revision}}" bindtap="extraDice">追加一骰（花 {{dialog.dice.cost}} 灵感，余 {{dialog.dice.after}}）</view>
+            <view wx:if="{{dialog.dice.polarize}}" class="dlg__btn" data-request="{{dialog.requestId}}" data-rev="{{dialog.dice.revision}}" bindtap="polarizeDice">{{dialog.dice.polarize.name}} · 花 {{dialog.dice.polarize.cost}} 灵感</view>
           </block>
         </block>
 
@@ -208,34 +211,34 @@
           <view class="dlg__verdict">{{dialog.result.resultText}}</view>
           <view class="dlg__score">我方 {{dialog.result.self}} · 对手 {{dialog.result.opp}}</view>
           <view class="dlg__scenario">{{dialog.result.explanation}}</view>
-          <view class="dlg__hint">追加耗 {{dialog.result.spent}} · 收笔时灵感 {{dialog.result.left}}</view>
-          <view class="dlg__btn" data-request="{{dialog.requestId}}" bindtap="toggleBattleDetails">{{dialog.showDetails ? '收起' : '查看'}}算分明细</view>
+          <view class="dlg__hint">本场追加花费 {{dialog.result.spent}} · 剩余灵感 {{dialog.result.left}}</view>
+          <view class="dlg__btn" data-request="{{dialog.requestId}}" bindtap="toggleBattleDetails">{{dialog.showDetails ? '收起' : '展开'}}算分明细</view>
           <block wx:if="{{dialog.showDetails}}"><view class="dlg__hint" wx:for="{{dialog.result.lines}}" wx:key="*this">{{item}}</view></block>
-          <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">收卷</view>
+          <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">返回棋盘</view>
         </block>
       </block>
 
-      <!-- 名胜：访胜抽签 / 入世另行 / 行路凝心 / 手记 / 离开 -->
+      <!-- 名胜：看文心候选 / 开启支线 / 领支线文心 / 查看进度 / 离开 -->
       <block wx:elif="{{dialog.key === 'scenic'}}">
         <view class="dlg__title">{{dialog.view.cellName}}</view>
-        <view class="dlg__scenario">于此驻足，可作何选？</view>
+        <view class="dlg__scenario">到达名胜格，请选择要做的事：</view>
         <view class="dlg__opt" data-action="draw" data-request="{{dialog.requestId}}" bindtap="pickScenicAction">
-          <text>访胜问心 · 先看至多三枚文心，择一耗 {{dialog.view.cost}} 灵感</text>
-          <text class="dlg__opt-desc">中途离开不扣费。当前灵感 {{dialog.view.inspiration}}{{dialog.view.enough ? '' : '（不足）'}}</text>
+          <text>看文心候选 · 选定 1 枚花 {{dialog.view.cost}} 灵感</text>
+          <text class="dlg__opt-desc">先看最多 3 枚再决定，不选不扣费。当前灵感 {{dialog.view.inspiration}}{{dialog.view.enough ? '' : '（不足）'}}</text>
         </view>
         <view wx:if="{{dialog.view.canStartSideQuest}}" class="dlg__opt" data-action="sidequest" data-request="{{dialog.requestId}}" bindtap="pickScenicAction">
-          <text>入世另行</text>
-          <text class="dlg__opt-desc">踏上一条名胜支线</text>
+          <text>开启名胜支线</text>
+          <text class="dlg__opt-desc">开启支线剧情与决战（同时放弃本次抽文心）</text>
         </view>
         <view wx:if="{{dialog.view.canChooseTalent}}" class="dlg__opt" data-action="talent" data-request="{{dialog.requestId}}" bindtap="pickScenicAction">
-          <text>行路凝心</text>
-          <text class="dlg__opt-desc">以行旅所得换取文心</text>
+          <text>领取支线文心</text>
+          <text class="dlg__opt-desc">挑选支线解锁的专属文心</text>
         </view>
         <view wx:if="{{dialog.view.hasJournal}}" class="dlg__opt" data-action="journal" data-request="{{dialog.requestId}}" bindtap="pickScenicAction">
-          <text>翻看手记</text>
+          <text>查看支线进度</text>
         </view>
         <view class="dlg__opt" data-action="leave" data-request="{{dialog.requestId}}" bindtap="pickScenicAction">
-          <text>览胜片刻，继续前行</text>
+          <text>直接离开（不扣灵感）</text>
         </view>
       </block>
 
@@ -254,7 +257,7 @@
           <text>{{item.name}}</text>
           <text wx:if="{{item.desc}}" class="dlg__opt-desc">{{item.desc}}</text>
         </view>
-        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">收入囊中</view>
+        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">选定此枚</view>
         <view class="fh-btn" data-request="{{dialog.requestId}}" bindtap="cancelChoice">{{dialog.view.cancelText}}</view>
       </block>
 
@@ -266,7 +269,7 @@
           <text wx:for="{{dialog.view.tactics}}" wx:key="index">{{item.text}}　</text>
         </view>
         <block wx:if="{{dialog.view.chapter}}">
-          <view class="dlg__hint">为本章择一开卷句</view>
+          <view class="dlg__hint">选一句记入终局行卷（不影响属性与得分）</view>
           <view
             class="dlg__opt {{dialog.pickedLine === item.id ? 'dlg__opt--on' : ''}}"
             wx:for="{{dialog.view.chapter.candidates}}"
@@ -278,7 +281,7 @@
             <text wx:if="{{item.motif}}" class="dlg__opt-desc">{{item.motif}}</text>
           </view>
         </block>
-        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">继续前行</view>
+        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">进入下一阶段</view>
       </block>
 
       <!-- 殿试开场 -->
@@ -289,7 +292,7 @@
           <text wx:for="{{dialog.view.names}}" wx:key="index">{{item}}　</text>
         </view>
         <block wx:if="{{dialog.view.chapter}}">
-          <view class="dlg__hint">为殿试择一开卷句</view>
+          <view class="dlg__hint">选一句记入终局行卷（不影响属性与得分）</view>
           <view
             class="dlg__opt {{dialog.pickedLine === item.id ? 'dlg__opt--on' : ''}}"
             wx:for="{{dialog.view.chapter.candidates}}"
@@ -300,7 +303,7 @@
             <text>{{item.text}}</text>
           </view>
         </block>
-        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">入殿应题</view>
+        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">开始殿试</view>
       </block>
     </view>
   </view>

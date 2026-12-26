@@ -67,13 +67,14 @@ export class Hud {
             <div id="radar"></div>
             <div class="attr-list" id="attrList"></div>
           </div>
+          <div class="hud-attr-note" style="font-size:11.5px;color:var(--mo-3);line-height:1.45;margin-top:4px">金：诗/词/联管文体底分 · 青：笔/学/思管算分与修习</div>
           <div id="schoolProgress" class="school-progress"></div>
         </div></div>
       </div>
 
-      <div id="inspBar" class="panel paper" title="灵感可用于追加灵感骰和发动主动文心；归零会封笔">
+      <div id="inspBar" class="panel paper" title="追加骰子、用主动文心、升文心都要花灵感；归零会封笔结束本局">
         <div class="ih"><span class="ih-left"><span class="pc-ico">✒</span><span>灵感</span></span><b id="inspNum">—</b><span>/ <span id="inspMax">—</span></span>
-          <span class="insp-warn">墨将尽，慎之！</span>
+          <span class="insp-warn">灵感偏低，留心存量</span>
           <button class="pc-toggle" id="inspToggle" type="button" aria-label="收起或展开灵感条" aria-expanded="true"><svg class="chev" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.5 5.75 8 10.25 12.5 5.75"/></svg></button>
         </div>
         <div class="pc-body" id="inspBody"><div class="pc-inner">
@@ -94,10 +95,11 @@ export class Hud {
           <button class="pc-toggle" id="talentToggle" type="button" aria-label="收起或展开文心面板" aria-expanded="true"><svg class="chev" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.5 5.75 8 10.25 12.5 5.75"/></svg></button>
         </span></div>
         <div class="pc-body" id="talentBody"><div class="pc-inner">
+          <div class="hud-talent-tip" style="font-size:11.5px;color:var(--mo-3);line-height:1.4;margin:0 0 5px">点已有文心可查看效果并花灵感升级</div>
           <div class="slot-grid" id="passiveSlots"></div>
-          <div class="th"><span style="font-size:11px;color:var(--mo-3)">主动</span></div>
+          <div class="th"><span style="font-size:11px;color:var(--mo-3)">主动（论战或掷骰前点击发动）</span></div>
           <div class="slot-grid" id="activeSlots" style="grid-template-columns:repeat(${ACTIVE_MAX},1fr)"></div>
-          <div class="syn-tools"><span>文心羁绊</span><button id="synergyQuery" type="button" aria-label="查看羁绊组成与效果">查看图谱</button></div>
+          <div class="syn-tools"><span>文心羁绊</span><button id="synergyQuery" type="button" aria-label="查看羁绊组成与效果">查羁绊</button></div>
           <div id="synList" class="syn-list"></div>
         </div></div>
       </div>
@@ -210,7 +212,7 @@ export class Hud {
       if (this.el.toast && !s.tutorial) {
         const tip = document.createElement('div');
         tip.className = 'toast';
-        tip.textContent = '轻点「前方六格」查看落点，可双指缩放棋盘。';
+        tip.textContent = '点底部「前方六格」可提前看落点；双指可缩放棋盘。';
         this.el.toast.appendChild(tip);
         setTimeout(() => { tip.style.transition = 'opacity .4s'; tip.style.opacity = '0'; }, 3200);
         setTimeout(() => tip.remove(), 3650);
@@ -298,7 +300,21 @@ export class Hud {
       this.el.plan.textContent = planned ? `布局谋篇·已定策${s.plannedMoveDice}格` : '布局谋篇';
     }
     if (this.el.ability) {
-      this.el.ability.textContent = '修习';
+      let ready = false;
+      if (s.abilityState && game) {
+        const ab = s.abilityState;
+        const canInsight = typeof game.insightCost === 'function'
+          && ATTR_KEYS.some(k => (Number(ab.insight) || 0) >= game.insightCost(k));
+        const canPage = typeof game.manuscriptQuote === 'function'
+          && ['polish', 'publish', 'volume'].some(act => game.manuscriptQuote(act)?.ok);
+        const canConvert = typeof game.talentConversionStatus === 'function'
+          && !!game.talentConversionStatus()?.available;
+        ready = canInsight || canPage || canConvert;
+      }
+      this.el.ability.textContent = ready ? '修习 · 可用' : '修习';
+      this.el.ability.title = ready
+        ? '有可立即分配的心得、稿页或流派问心机会'
+        : '管理心得、研修方向、章法与稿页';
       this.el.ability.disabled = !this._rollOn;
     }
 
@@ -329,7 +345,7 @@ export class Hud {
     const sq = s.sideQuest || {};
     const route = game && typeof game.sideQuestRoute === 'function' ? game.sideQuestRoute(sq.routeId) : null;
     this.el.sideQuest.hidden = !route;
-    this.el.sideQuest.textContent = route ? `◈ 行卷·${route.name} · ${sq.stage === 'complete' ? `功业 ${sq.merit || 1}` : (sq.stage === 'climax' ? '待应验' : '待取舍')}` : '行卷';
+    this.el.sideQuest.textContent = route ? `◈ 支线·${route.name} · ${sq.stage === 'complete' ? `已完成（功业 ${sq.merit || 1}）` : (sq.stage === 'climax' ? '待决战' : '进行中')}` : '行卷';
   }
 
   /** 点击已拥有的文心格 → 打开详情（只读） */

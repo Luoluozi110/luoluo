@@ -146,8 +146,8 @@ export class CodexUI {
         } else {
           html += `<div class="album-card locked">
             <div class="ac-silhouette">？</div>
-            <div class="ac-name" style="font-size:14px;letter-spacing:.2em">未 邂 逅</div>
-            <div class="ac-cond">擂台相逢，方入此册</div>
+            <div class="ac-name" style="font-size:14px;letter-spacing:.2em">未 遇 见</div>
+            <div class="ac-cond">在论战中交手后收录</div>
           </div>`;
         }
       }
@@ -176,7 +176,7 @@ export class CodexUI {
       const pct = Math.min(100, Math.round(100 * prog.cur / prog.need));
       return `<div class="album-card locked">
         <div class="ac-silhouette">？</div>
-        <div class="ac-name" style="font-size:14px;letter-spacing:.2em">未 解 鎖</div>
+        <div class="ac-name" style="font-size:14px;letter-spacing:.2em">未 解 锁</div>
         <div class="ac-cond">${esc(Album.conditionText(card, store.stats))}</div>
         <div class="ac-prog"><i style="width:${pct}%"></i></div>
       </div>`;
@@ -220,8 +220,8 @@ export class CodexUI {
       }
       return `<div class="album-card locked">
         <div class="ac-silhouette">？</div>
-        <div class="ac-name" style="font-size:14px;letter-spacing:.2em">未 獲 得</div>
-        <div class="ac-cond">${esc(t.acquireText || '于局中获取，方入此册')}</div>
+        <div class="ac-name" style="font-size:14px;letter-spacing:.2em">未 获 得</div>
+        <div class="ac-cond">${esc(t.acquireText || '在对局中获得后收录')}</div>
       </div>`;
     }).join('');
   }
@@ -263,8 +263,8 @@ export class CodexUI {
       }
       return `<div class="album-card locked">
         <div class="ac-silhouette">？</div>
-        <div class="ac-name" style="font-size:14px;letter-spacing:.2em">未 达 成</div>
-        <div class="ac-cond">集齐成员「${esc((s.members || []).map(talName).join("、"))}」方入此册</div>
+        <div class="ac-name" style="font-size:14px;letter-spacing:.2em">未 激 活</div>
+        <div class="ac-cond">同局集齐「${esc((s.members || []).map(talName).join("、"))}」后收录</div>
       </div>`;
     }).join("");
   }
@@ -289,8 +289,8 @@ export class CodexUI {
       }
       return `<div class="album-card locked">
         <div class="ac-silhouette">？</div>
-        <div class="ac-name" style="font-size:14px;letter-spacing:.2em">未 邂 逅</div>
-        <div class="ac-cond">于局中逢此天象，方入此册</div>
+        <div class="ac-name" style="font-size:14px;letter-spacing:.2em">未 遇 见</div>
+        <div class="ac-cond">在对局中遇到该天象后收录</div>
       </div>`;
     }).join('');
   }
@@ -307,12 +307,12 @@ export class CodexUI {
       `<div class="cx-cog-stat"><span>交手 <b>${cog.meets}</b> 次</span>
        <span>破其招 <b>${cog.weaknessHits}</b> 次</span></div>`;
     const tip = lv <= 0
-      ? '尚未交锋——此册只记你亲眼所见。'
+      ? '尚未交手，交手后会在此记录战绩与招数。'
       : lv === 1
-        ? '初识其面，但知其有拿手好戏与可乘之隙，尚无实证。'
+        ? '已交手一次，记下了对方的招牌与破绽名称；击败对方或累计交手 3 次即可解锁具体克制方法。'
         : lv === 2
-          ? '已通晓其长短，破绽反制之法了然于胸——击败此僚后，克制之策尽显于图鉴。'
-          : '已亲手破其拿手好戏，破绽所在与克制之法皆心中有数。';
+          ? '已摸清对方的常用打法与具体克制方法。'
+          : '已成功克制过对方的招牌，打法与克制说明全部解锁。';
     return `<div class="cx-cog"><div class="cx-cog-track">${steps}</div>${stat}
       <div class="cx-hint2">${esc(tip)}</div></div>`;
   }
@@ -320,7 +320,7 @@ export class CodexUI {
   /**
    * 对手三机制展示（依据四级认知逐级披露）：
    *   lv1 相识：仅披露招牌名 / 破绽名（知其有，无实证）
-   *   lv2 察意：加披露意图方向 + 破绽反制方向（临题有人言）
+   *   lv2 察意：加披露意图方向与具体克制方法
    *   lv3 破招：同察意，并标记「已破招」
    * 无 mech 的对手：平铺说明，无机制可循。
    */
@@ -330,10 +330,10 @@ export class CodexUI {
     const defeatedBadge = defeated ? `<span class="cog-badge lv2">已击败</span>` : '';
     if (!npc.mech) {
       const tac = defeated
-        ? `<div class="cx-weakness-explain"><div class="cx-we-title">战术 · 明确说明<span class="cx-we-tag">已击败</span></div>
-             <div class="cx-we-body">此僚虽无招牌破绽，然其以所长立身——宜攻其短，或避其锋芒、另辟蹊径。</div></div>`
+        ? `<div class="cx-weakness-explain"><div class="cx-we-title">应对建议<span class="cx-we-tag">已击败</span></div>
+             <div class="cx-we-body">该对手没有特殊招牌与破绽，直接选你属性最高、与题目相性最好的文体和文风应战即可。</div></div>`
         : '';
-      return `<div class="cx-hint2">此人不具特殊机制，唯凭才学取胜，无招牌破绽可循。${defeated ? ' 已击败。' : ''}</div>${tac}`;
+      return `<div class="cx-hint2">该对手无特殊机制，纯比拼属性与文风相性。${defeated ? '（已击败）' : ''}</div>${tac}`;
     }
     const lv = Codex.getFoeCognition(foeId(tier, npc)).level;
     const mech = npc.mech;
@@ -348,16 +348,15 @@ export class CodexUI {
       const intentText = intent.description || Mech.intentTemplateName(intent.template) || '打法';
       rows.push(`<div class="cx-mech-row"><span class="cx-mech-k">意图</span><span class="cx-mech-v">${esc(intentText)}</span></div>`);
     } else {
-      rows.push(`<div class="cx-mech-row cx-mech-locked"><span class="cx-mech-k">意图</span><span class="cx-mech-v">？？（需更深交手方知其打法）</span></div>`);
+      rows.push(`<div class="cx-mech-row cx-mech-locked"><span class="cx-mech-k">意图</span><span class="cx-mech-v">未解锁（击败对方或累计交手 3 次后显示）</span></div>`);
     }
-    // lv2 起（击败或交锋≥3）：明示破绽反制之法——即「弱点的明确说明」
     let explain = '';
     if (lv >= 2) {
       const hint = Mech.weaknessHint(mech, ctx);
       if (hint) {
-        const tag = defeated ? '已击败 · 克制之法已明' : '交手已深 · 克制之法已明';
+        const tag = defeated ? '已击败 · 克制方法已解锁' : '交手满 3 次 · 克制方法已解锁';
         explain = `<div class="cx-weakness-explain">
-            <div class="cx-we-title">破绽 · 明确说明<span class="cx-we-tag">${esc(tag)}</span></div>
+            <div class="cx-we-title">怎么克制<span class="cx-we-tag">${esc(tag)}</span></div>
             <div class="cx-we-body">${esc(hint)}</div>
           </div>`;
       }
@@ -406,15 +405,15 @@ export class CodexUI {
       ? `<div class="cx-rec-row"><span class="win">胜 ${st.w}</span><span class="draw">平 ${st.d}</span><span class="loss">负 ${st.l}</span></div>
          <div class="cx-rec-bar"><i style="width:${rate}%"></i></div>
          <div class="cx-rec-rate">胜率 ${rate}%　·　共 ${tot} 战</div>`
-      : `<div class="cx-rec-none">尚未交锋——仅曾邂逅于此册</div>`;
+      : `<div class="cx-rec-none">尚未正式交手</div>`;
 
     // 款位附加信息：殿试场次 / 擅场题材
     const thNames = (tier.themes || []).map(t =>
       (this.cfg.affinity && this.cfg.affinity.themeNames && this.cfg.affinity.themeNames[t]) || t);
     const meta = [];
     if (tier.battles) meta.push(`殿试 ${tier.battles} 场`);
-    if (thNames.length) meta.push(`擅场：${thNames.join('、')}`);
-    const hint = `此人以「${ATTR_NAMES[dom]}」见长（六维 ${sum} 中占 ${Number(npc.attrs && npc.attrs[dom]) || 0}），宜以所长击之，或避其锋芒、另辟蹊径。`;
+    if (thNames.length) meta.push(`常考题材：${thNames.join('、')}`);
+    const hint = `该对手最高属性为「${ATTR_NAMES[dom]}」（${Number(npc.attrs && npc.attrs[dom]) || 0} 点，六维总和 ${sum}），论战时先看上方克制条件，再选你更占优的文体应对。`;
 
     return `
       <div class="cx-detail-head">

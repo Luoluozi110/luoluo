@@ -1,11 +1,11 @@
 // 只投影公开路径。既不读取随机数，也不抽题、抽事件或提前选择对手。
 const EXAMS = {xiucai:'秀才试',juren:'举人试',jinshi:'进士试'};
 const LABELS = {
-  start:['始','起点'], ping:['平','平韵，通常恢复灵感'], ze:['仄','仄韵，修习基本功'],
-  sky:['天','天象，改变近期行棋或论战'], quiz:['题','答题或创作抉择'],
-  event:['遇','奇遇，落格后揭晓'], mingjing:['胜','名胜，可访胜问心'],
-  landmark:['胜','名胜，可访胜问心'], battle:['战','论战，应战消耗灵感'],
-  gate:['试','晋阶试'], palace:['殿','进入殿试'], next:['转','新圈，入圈后揭晓']
+  start:['始','起点'], ping:['平','平韵格 · 回复灵感'], ze:['仄','仄韵格 · 提升基本功'],
+  sky:['天','天象格 · 触发持续数回合的场地效果'], quiz:['题','考题格 · 答题或创作选择，赢属性与灵感'],
+  event:['遇','奇遇格 · 落地触发随机事件'], mingjing:['胜','名胜格 · 可花灵感三选一挑文心，或开启支线'],
+  landmark:['胜','名胜格 · 可花灵感三选一挑文心，或开启支线'], battle:['战','论战格 · 与对手比拼诗词联（应战扣灵感）'],
+  gate:['试','晋阶试'], palace:['殿','进入殿试'], next:['转','进入下一圈后揭晓']
 };
 
 function describe(cell, steps, cellId, gate, state) {
@@ -16,7 +16,7 @@ function describe(cell, steps, cellId, gate, state) {
   const title = type === 'battle' && state.sideQuest?.stage === 'climax'
     ? '支线决战，替代本次普通论战' : description;
   return {steps,cellId,type,symbol,name:cell.name || title,
-    hint:before + (type === 'gate' ? gate?.exam + '，途经必考' : title)};
+    hint:before + (type === 'gate' ? gate?.exam + '，路过必考' : title)};
 }
 
 export function routePreview(board, state) {

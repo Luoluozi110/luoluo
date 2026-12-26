@@ -41,11 +41,11 @@ Page({
 
   buildGreeting() {
     const hour = new Date().getHours();
-    if (hour < 6) return '夜深人静，宜静心布局';
-    if (hour < 11) return '晨光初照，正是开卷时';
-    if (hour < 14) return '日正中天，笔力当盛';
-    if (hour < 18) return '午后风清，宜推敲字句';
-    return '灯火可亲，且下一局';
+    if (hour < 6) return '夜深了，走一盘清静棋局';
+    if (hour < 11) return '早安，选个流派开一局吧';
+    if (hour < 14) return '午间小憩，来走几步科场棋';
+    if (hour < 18) return '午后闲暇，挑个流派试试手';
+    return '晚风正好，来下一局文心棋';
   },
 
   startGame() {
