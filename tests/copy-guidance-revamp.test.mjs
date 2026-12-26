@@ -7,7 +7,10 @@ import { RoutePreview } from '../js/ui/route-preview.js';
 import { Hud } from '../js/ui/hud.js';
 import { gameRules, repoRoot } from './rules-fixture.mjs';
 
-const read = rel => fs.readFileSync(new URL('../' + rel, import.meta.url), 'utf8');
+const read = rel => fs.readFileSync(
+  rel.startsWith('feihuaqi-miniprogram/') ? new URL(rel, repoRoot) : new URL('../' + rel, import.meta.url),
+  'utf8'
+);
 
 test('核心引导、叙事与界面移除了翻案腔、造作半文言与待实装占位', () => {
   const checkedFiles = [
