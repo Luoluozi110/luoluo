@@ -744,13 +744,15 @@ function updateOnboardingBadge(s) {
   const show = s && s.onboarding && s.onboarding.enabled && !s.onboarding.disabledByPlayer;
   if (show) {
     if (!badge) {
-      badge = document.createElement('div');
+      badge = document.createElement('button');
+      badge.type = 'button';
+      badge.setAttribute('aria-label', '入门卷已开启，查看关闭选项');
       badge.id = 'ob-badge';
       badge.className = 'ob-badge';
       badge.textContent = '入门卷';
       badge.title = '入门卷开启：前几场对手更温和，并有师友点拨。点此可关闭。';
       badge.addEventListener('click', () => { if (game) modals.confirmCloseOnboarding(); });
-      hudEl.appendChild(badge);
+      (hudEl.querySelector('#leftHudRail') || hudEl).appendChild(badge);
     }
   } else if (badge) {
     badge.remove();

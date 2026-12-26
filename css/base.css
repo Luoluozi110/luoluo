@@ -176,7 +176,7 @@ html, body {
   border: 1px solid rgba(120,100,70,.34);
 }
 .scroll-frame::before, .scroll-frame::after {
-  content: ''; position: absolute; left: -16px; right: -16px; height: 22px;
+  content: ''; pointer-events: none; position: absolute; left: -16px; right: -16px; height: 22px;
   background: linear-gradient(180deg, #8d6a45, #5d4630 55%, #402f20);
   border-radius: 11px;
   box-shadow: 0 3px 8px rgba(0,0,0,.4), inset 0 2px 0 rgba(255,255,255,.16);
