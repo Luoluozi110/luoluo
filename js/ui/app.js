@@ -3,7 +3,7 @@
  * 并实现 game.js 所需的 ui 适配器接口，
  * 串起「选流派 → 装配名篇 → 对局 → 新解锁 → 结算」全流程。
  */
-import { loadConfig, configSource, applyProjectOverride, loadCloudUrl, CONTENT_KEYS } from '../engine/config.js?v=20260904pairbonds1';
+import { loadConfig, applyProjectOverride, loadCloudUrl, CONTENT_KEYS } from '../engine/config.js?v=20260904pairbonds1';
 import { Game, schoolStartPreview } from '../engine/game.js?v=20260903wenxinbonds2';
 import { BoardView } from './board.js?v=20260831firstrun1';
 import { Hud, radarSVG } from './hud.js?v=20260903wenxinbonds2';
@@ -12,7 +12,7 @@ import { Modals, talentEffectText } from './modals.js?v=20260903wenxinbonds2';
 import { BattleStage } from './battle.js?v=20260831firstrun1';
 import { AlbumUI } from './album.js?v=20260902endscroll1';
 import { CodexUI } from './codex.js?v=20260831firstrun1';
-import { SCHOOL_EMBLEM, ensureDefs } from './svg.js?v=20260831firstrun1';
+import { ensureDefs } from './svg.js?v=20260831firstrun1';
 import { initQuality, getTier, setTier } from './quality.js?v=20260831firstrun1';
 import { ATTR_NAMES } from '../engine/rules.js?v=20260831firstrun1';
 import * as Album from '../engine/album.js?v=20260831firstrun1';
@@ -28,6 +28,7 @@ import { ContentTestUI } from './contentTest.js?v=20260831firstrun1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const attrEscape = value => esc(value).replaceAll('"','&quot;');
 const START_ATTR_KEYS = ['shi', 'ci', 'lian', 'bi', 'xue', 'si'];
 
 function masteryMechanicChange(school, fromLevel, toLevel) {
@@ -190,6 +191,7 @@ function prepareFrontScreen(opts = {}) {
   albumUI.closeAlbum();
   codexUI.close();
   schoolEl.classList.add('on');
+  schoolEl.scrollTop = 0;
 }
 
 function openMainMenu(opts = {}) {
@@ -218,38 +220,52 @@ function buildMainMenu() {
   const foesGot = npcs.reduce((sum, tier) =>
     sum + (tier.npcs || []).filter(npc => Codex.hasFoe(tier.id, npc.name)).length, 0);
 
+  const canResumeLesson = hasRun({tutorial:true});
+  const testMode = new URLSearchParams(location.search).get('test') === 'content';
+  const newActions = `
+    <button class="entry-action entry-start" data-main-start>
+      <strong>开始正式局</strong><span>择派 · 装配名篇 · 落款</span>
+    </button>
+    <button class="entry-action entry-try" data-main-try>
+      <strong>${canResumeLesson ? '继续教学局' : '先试一场'}</strong><span>空行囊练习，保留正式进度</span>
+    </button>`;
   schoolEl.innerHTML = `
-    <main class="main-menu-shell scroll-frame paper" aria-labelledby="mainMenuTitle">
-      <div class="main-menu-brand" aria-hidden="true">文 心 棋</div>
-      <h1 id="mainMenuTitle" class="main-menu-title title-ink">桃 花 入 墨 · 一 局 成 文</h1>
-      <p class="main-menu-lead">择文心，历科场；从一纸初心，行至终局成卷。<br><a href="legacy/numeric-v2/index.html">旧局续玩（原规则与传承）</a></p>
-
-      <nav class="main-menu-primary" aria-label="游戏主菜单">
-        <button class="btn btn-primary main-menu-item" data-main-start>
-          <span>开始游戏</span><small>新建一局，从选择流派开始</small>
-        </button>
-        <button class="btn btn-ink main-menu-item" data-main-continue ${canContinue ? '' : 'disabled'} aria-disabled="${canContinue ? 'false' : 'true'}">
-          <span>继续游戏</span><small>${continueDetail}</small>
-        </button>
-        <button class="btn btn-ink main-menu-item" data-main-onboarding>
-          <span>入门卷</span><small>独立查看规则脉络与上手要点</small>
-        </button>
-        <button class="btn btn-ink main-menu-item" data-main-settings>
-          <span>设置</span><small>音效与画质</small>
-        </button>
-        <button class="btn btn-ink main-menu-item" data-main-help>
-          <span>说明</span><small>玩法目标、存档与操作方式</small>
-        </button>
-      </nav>
-
-      <div class="main-menu-secondary" aria-label="收藏与工具">
-        <button class="btn btn-sm btn-ink" data-main-album>传世名篇 ${store.unlocked.length}/${(cfg.album || []).length}</button>
-        <button class="btn btn-sm btn-ink" data-main-codex>图鉴阁 ${foesGot}/${foesTotal}</button>
-        <button class="btn btn-sm btn-ink" data-main-save-transfer>存档码</button>
-        <button class="btn btn-sm btn-test" data-main-content-test>版本测试</button>
-      </div>
+    <main class="opening-book paper" aria-labelledby="mainMenuTitle">
+      <section class="book-landscape" aria-label="桃花书院">
+        <div class="book-heading">
+          <span class="book-mark" aria-hidden="true">文</span>
+          <h1 id="mainMenuTitle">文心棋</h1>
+          <p>桃花入墨 · 一局成文</p>
+        </div>
+        <img class="book-island" width="640" height="640" fetchpriority="high"
+          src="assets/art/peach-academy-island-v1-640.webp" alt="" />
+      </section>
+      <section class="book-actions">
+        <nav class="main-menu-primary" aria-label="游戏主菜单">
+          ${canContinue ? `<button class="entry-action entry-continue" data-main-continue>
+            <strong>继续上局</strong><span>${esc(continueDetail)}</span>
+          </button>` : ''}
+          ${newActions}
+        </nav>
+        <nav class="book-tools" aria-label="指引与收藏">
+          <button data-main-onboarding>入门卷</button>
+          <button data-main-album>传世名篇<small>${store.unlocked.length}/${(cfg.album || []).length}</small></button>
+          <button data-main-codex>图鉴阁<small>${foesGot}/${foesTotal}</small></button>
+          <button data-main-settings>设置</button>
+          <button data-main-help>玩法说明</button>
+          <button data-main-save-transfer>存档码</button>
+        </nav>
+        <div class="book-legacy">
+          <a href="legacy/numeric-v2/index.html">旧局续玩 <span aria-hidden="true">↗</span></a>
+          ${testMode ? '<button data-main-content-test>版本测试</button>' : ''}
+        </div>
+      </section>
     </main>`;
-
+  schoolEl.scrollTop = 0;
+  schoolEl.querySelector('[data-main-try]').addEventListener('click', () => {
+    if (hasRun({tutorial:true})) loadGame({tutorial:true});
+    else startOnboardingTutorial();
+  });
   schoolEl.querySelector('[data-main-start]')?.addEventListener('click', () => openSchoolScreen({ resync: false }));
   schoolEl.querySelector('[data-main-continue]')?.addEventListener('click', () => { if (hasRun()) loadGame(); });
   schoolEl.querySelector('[data-main-onboarding]')?.addEventListener('click', openOnboardingHub);
@@ -265,13 +281,20 @@ function buildMainMenu() {
 function openOnboardingHub() {
   prepareFrontScreen({ resync: false });
   const canResume = hasRun({ tutorial: true });
-  const tRun = canResume ? listRuns({ tutorial: true }).filter(r => !r.over)[0] : null;
+  const tRun = canResume ? listRuns({ tutorial: true }).find(r => !r.over) : null;
   schoolEl.innerHTML = `
     <main class="guide-shell scroll-frame paper" aria-labelledby="onboardingGuideTitle">
       <button class="btn btn-sm btn-ink guide-back" data-guide-back>返回主菜单</button>
       <div class="main-menu-brand" aria-hidden="true">入 门 卷</div>
       <h1 id="onboardingGuideTitle" class="guide-title title-ink">先识一局，再入科场</h1>
       <p class="guide-lead">入门卷独立于正式对局：教学局按真实规则演练论战与文心，边玩边教，不写入正式存档、不占用跨局进度。</p>
+      <div class="guide-actions" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px">
+        ${canResume
+          ? `<button class="btn btn-primary" data-guide-continue>继续教学局（第 ${tRun?.turn || 0} 回合）</button>`
+          : ''}
+        <button class="btn btn-primary" data-guide-start>${canResume ? '另开一场教学局' : '开始教学局'}</button>
+        <button class="btn btn-ink" data-guide-read>先看规则提纲</button>
+      </div>
       <div class="guide-grid">
         <section><b>一 · 择流派</b><p>博闻加学力、奇士加思力、辞宗加笔力，并各授一枚初始文心。教学局三派皆可试，放心选。</p></section>
         <section><b>二 · 行棋盘</b><p>掷骰前进，落到不同格子会触发奇遇、问答、名胜或论战；地图可拖动，移动端支持双指缩放。</p></section>
@@ -280,14 +303,7 @@ function openOnboardingHub() {
         <section><b>五 · 识论战</b><p>首场论战会完整讲解六步：遭遇、审题、选文体（诗/词/联）、选文风、掷灵感骰、算分对决。算分逐项揭示格律、意象、立意、骰值与修正的来源。</p></section>
         <section><b>六 · 结教学</b><p>教学局随时可从右上角菜单结束，不占用正式存档；跨局解锁与造诣一律以正式局为准。</p></section>
       </div>
-      <div class="guide-actions" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px">
-        ${canResume
-          ? `<button class="btn btn-primary" data-guide-continue>继续教学局（第 ${tRun.turn} 回合）</button>`
-          : ''}
-        <button class="btn btn-primary" data-guide-start>${canResume ? '另开一场教学局' : '开始教学局'}</button>
-        <button class="btn btn-ink" data-guide-read>先看规则提纲</button>
-      </div>
-      <div class="guide-note" style="margin-top:14px">${canResume ? '当前有一场未结束的教学局，可从中断处继续；另开新场会先结束旧场。' : '教学局面向所有玩家开放，无论是否已完赛；正式首局仍保留受控难度。'}</div>
+      <div class="guide-note" style="margin-top:14px">${canResume ? '确认新局后会替换上次教学进度。' : '教学局面向所有玩家开放，无论是否已完赛；正式首局仍保留受控难度。'}</div>
     </main>`;
   schoolEl.querySelector('[data-guide-back]')?.addEventListener('click', () => openMainMenu({ resync: false }));
   schoolEl.querySelector('[data-guide-start]')?.addEventListener('click', () => startOnboardingTutorial());
@@ -322,10 +338,8 @@ function openOnboardingGuide() {
 }
 
 function startOnboardingTutorial() {
-  if (hasRun({ tutorial: true })) {
-    clearRun(RUN_SAVE_TUTORIAL_KEY);   // 另开新场前清掉旧教学进度
-  }
-  setCodexSilent(true);                // 进入教学选流派页即开始静默（开局初授文心不写图鉴）
+  // 先保留上次教学进度，确认并完成新局后再由教学槽写入新状态。
+  setCodexSilent(true);
   openSchoolScreen({ resync: false, tutorial: true });
 }
 
@@ -461,103 +475,113 @@ function autoSaveRun(g, force = false) {
 function buildSchoolScreen(opts = {}) {
   const tutorial = opts.tutorial === true;
   const store = Album.loadStore();
-  const masteryOf = sch => (store.mastery && store.mastery[sch.id]) || { xp: 0, level: 1 };
-  const cards = cfg.schools.map(sch => {
-    const tal = (cfg.talents || []).find(t => t.id === sch.talent);
-    const m = masteryOf(sch);
-    const preview = schoolStartPreview(cfg, sch, {store,tutorial});
-    const inheritedLevel = preview.level;
-    const isMax = m.level >= Album.MASTERY_LEVELS;
-    const next = isMax ? null : Album.MASTERY_THRESHOLDS[m.level];
-    const prev = Album.MASTERY_THRESHOLDS[m.level - 1];
-    const widthPct = next == null ? 100 : Math.min(100, Math.max(0, ((m.xp - prev) / (next - prev)) * 100));
-    const masteryLine = isMax
-      ? `<div style="color:var(--zhu);font-size:var(--text-meta);letter-spacing:.08em">造诣 ${Album.masteryLevelName(m.level)}</div>`
-      : `<div style="display:flex;align-items:center;gap:6px;font-size:var(--text-micro);color:var(--mo-3);letter-spacing:.06em;min-width:0">
-           <span>造诣 Lv${m.level} ${Album.masteryLevelName(m.level)}</span>
-           <span style="flex:1;min-width:40px;height:4px;background:rgba(128,112,96,.15);border-radius:2px;overflow:hidden">
-             <span style="display:block;height:100%;width:${widthPct.toFixed(1)}%;background:var(--zhu)"></span>
-           </span>
-           <span>${m.xp}/${next}</span>
-         </div>`;
-    const attrsLine = START_ATTR_KEYS.map(key =>
-      `<span><b>${esc(ATTR_NAMES[key] || key)}</b>${preview.attrs[key]}</span>`).join('');
-    const flameLine = preview.flame && preview.flame.attrs
-      ? `<div class="school-start-note">传灯待继承：${START_ATTR_KEYS.filter(key => Number(preview.flame.attrs[key]) > 0)
-        .map(key => `${ATTR_NAMES[key]} +${preview.flame.attrs[key]}`).join('、') || '属性修为'} </div>`
-      : '';
-    return `
-      <button class="school-card" data-id="${sch.id}">
-        <div class="emblem">${SCHOOL_EMBLEM[sch.attr] || ''}</div>
-        <h3>${sch.name}</h3>
-        ${sch.motto ? `<div class="motto">${sch.motto}</div>` : ''}
-        ${sch.flavor ? `<div class="flavor">${sch.flavor}</div>` : ''}
-        ${masteryLine}
-        <div class="school-start">
-          <div class="school-start-title">本局实属性 <span>造诣 Lv${preview.masteryLevel}</span></div>
-          <div class="school-start-attrs">${attrsLine}</div>
-          <div class="school-start-talent">初授文心「${esc(tal ? tal.name : '—')}」<strong>继承 Lv${inheritedLevel}</strong></div>
-          ${flameLine}
-        </div>
-        ${sch.desc ? `<div class="school-guide">玩法提示：${esc(sch.desc)}</div>` : ''}
-      </button>`;
-  }).join('');
-
-  const src = Object.entries(configSource).map(([k, v]) => `${k}←${v}`).join('　');
+  const schools = cfg.schools;
   const canContinue = !tutorial && hasRun();
-  // 续玩存档摘要：槽位（手动/自动）+ 回合 + 时间
-  const contRun = canContinue
-    ? (listRuns().filter(r => !r.over).find(r => r.manual) || listRuns().filter(r => !r.over)[0])
-    : null;
-  const contInfo = contRun
-    ? `${contRun.manual ? '手动存档' : '自动存档'} · 第 ${contRun.turn} 回合 · ${contRun.savedAt ? new Date(contRun.savedAt).toLocaleTimeString('zh-CN', { hour12: false }) : ''}`
-    : '检测到未完成的存档，可从中断处续玩';
-
-  // 图鉴阁入口：展示已邂逅对手数（跨局累计）
-  const npcs = cfg.npcs || [];
-  const foesTotal = npcs.reduce((a, t) => a + ((t.npcs || []).length || 0), 0);
-  const foesGot = npcs.reduce((a, t) =>
-    a + (t.npcs || []).filter(n => Codex.hasFoe(t.id, n.name)).length, 0);
-
+  const offers = schools.map(school => schoolStartPreview(cfg, school, {store, tutorial}));
+  const first = Math.max(0, schools.findIndex(s => s.id === opts.selected));
+  let selection = -1;
+  const rows = schools.map((sch, i) => `
+    <button type="button" class="school-card" data-id="${attrEscape(sch.id)}" aria-pressed="false"
+      data-sfx="none" aria-controls="schoolDetails">
+      <span class="school-seal" aria-hidden="true">${esc(ATTR_NAMES[sch.attr]?.[0] || sch.name[0])}</span>
+      <span class="school-choice"><strong>${esc(sch.name)}</strong><span>${esc(schoolPromise(sch))}</span></span>
+      <span class="school-selected" aria-hidden="true">已选</span>
+    </button>`).join('');
   schoolEl.innerHTML = `
-    <div class="school-inner scroll-frame paper" style="max-width:min(1080px,calc(100vw - var(--safe-left) - var(--safe-right) - 24px));border-radius:14px">
-      <div class="school-screen-nav"><button class="btn btn-sm btn-ink" data-school-back>${tutorial ? '返回入门卷' : '返回主菜单'}</button></div>
-      <div style="font-size:17px;text-align:center;letter-spacing:.48em;color:var(--zhu);margin-left:.48em">文 心 棋</div>
-      <div class="title-ink" style="font-size:40px;text-align:center;margin-top:2px">${tutorial ? '教 学 局 · 择 流 派' : '選 擇 流 派'}</div>
-      <div class="subtitle" style="text-align:center;margin-top:6px">${tutorial
-        ? '本局为教学演练：选择任一喜欢的流派即可开始，随后会引导你识得论战与文心。'
-        : '三派各有所长，落子无悔，且赴科场。'}</div>
-      ${tutorial ? '<div class="guide-note" style="max-width:720px;margin:10px auto 0">流派决定主属性偏向与初授文心。教学局不计入跨局进度，放心试错。</div>' : ''}
-      ${canContinue ? `<div style="text-align:center;margin:10px 0 4px"><button class="btn btn-primary" data-continue style="font-size:18px;padding:12px 30px;letter-spacing:.12em">▶ 继续上局</button>
-        <div style="font-size:var(--text-meta);color:var(--mo-3);margin-top:6px;line-height:1.6">${contInfo}</div></div>` : ''}
-      <div class="school-grid">${cards}</div>
-      <div class="school-actions" style="text-align:center;margin-top:16px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
-        <button class="btn btn-ink" data-album>传世名篇（已解锁 ${store.unlocked.length}/${(cfg.album || []).length}）</button>
-        <button class="btn btn-ink" data-codex>图鉴阁（已邂逅 ${foesGot}/${foesTotal}）</button>
-        <button class="btn btn-ink" data-save-transfer>存档码（导入／导出）</button>
-        <button class="btn btn-test" data-content-test>版本测试 · 全内容解锁</button>
+    <main class="school-picker paper" data-mode="${tutorial ? 'tutorial' : 'formal'}" aria-labelledby="schoolTitle">
+      <header class="picker-head">
+        <button type="button" data-school-back>‹ 返回</button>
+        <span>${tutorial ? '入门卷 · 独立存档' : '正式局 · 择派'}</span>
+        ${canContinue ? '<button data-continue>继续上局</button>' : '<span class="book-mark" aria-hidden="true">文</span>'}
+      </header>
+      <div class="picker-content">
+        <section>
+          <h1 id="schoolTitle">想怎样入科场？</h1>
+          <div class="school-grid" role="group" aria-label="选择流派">${rows}</div>
+        </section>
+        <section class="school-inspect">
+          <div id="schoolDetails" aria-live="polite" aria-atomic="true"></div>
+          <div class="school-confirm">
+            <button type="button" data-school-confirm data-sfx="confirm"></button>
+            <small>${tutorial ? '空行囊入局，不消耗传灯，不写入正式进度。' : '下一步可装配名篇、填写名号。'}</small>
+          </div>
+        </section>
       </div>
-      <div style="font-size:var(--text-meta);color:var(--mo-3);letter-spacing:.08em;margin-top:8px;text-align:center;line-height:1.65">
-        择定流派后，可于「装配名篇」中携带至多 ${Album.LOADOUT_MAX} 张图鉴卡入局。
+    </main>`;
+  schoolEl.scrollTop = 0;
+  const buttons = [...schoolEl.querySelectorAll('.school-card')];
+  const submit = schoolEl.querySelector('[data-school-confirm]');
+  const panel = schoolEl.querySelector('#schoolDetails');
+  const choose = index => {
+    if (selection === index) return;
+    if (selection >= 0) play('choice');
+    selection = index;
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
+    const sch = schools[index], p = offers[index];
+    const key = sch.attr;
+    const m = store.mastery?.[sch.id] || Album.masteryEntry(0);
+    const formula = [
+      ['基础', cfg.attrs.initial[key]], ['流派', p.schoolBonus],
+      ['文心', p.bonus?.[key]], ['造诣', p.masterAttrGain], ['传灯', p.added[key]]
+    ].filter(([label,value]) => label === '基础' || value).map(([label,value]) => label + ' ' + value).join(' ＋ ');
+    const attrs = START_ATTR_KEYS.map(attr => `<span>${esc(ATTR_NAMES[attr])} <b>${p.attrs[attr]}</b></span>`).join('');
+    const reward = sch.schoolMechanics?.talentConversion;
+    const costName = {insight:'心得',strategy:'构思',manuscript:'稿页'}[reward?.resource];
+    const note = reward && costName
+      ? `${esc(reward.label)}花费 ${reward.cost} ${costName}，有 ${Math.round(reward.chance * 100)}% 机会选文心。未得候选也会扣除。`
+      : esc(sch.desc || '');
+    const next = Album.MASTERY_THRESHOLDS[m.level];
+    panel.innerHTML = `
+      <div class="school-facts">
+        <div><strong>${esc(ATTR_NAMES[key])} ${p.attrs[key]}</strong>
+          <span>初授文心「${esc(p.talent?.name || '—')}」<small>继承 Lv${p.level}</small></span>
+        </div>
+        <div class="school-formula">${esc(formula)}</div>
       </div>
-      <div style="text-align:center;font-size:var(--text-micro);color:var(--mo-3);letter-spacing:.1em;margin-top:12px;line-height:1.55">
-        配置来源：${src}
-      </div>
-    </div>`;
-
-  schoolEl.querySelector('[data-school-back]')?.addEventListener('click', () => {
-    if (tutorial) { setCodexSilent(false); openOnboardingHub(); return; }
-    openMainMenu({ resync: false });
+      <p class="school-price">${note}</p>
+      <details class="school-more">
+        <summary>本局实属性与流派典故</summary>
+        <div class="school-values">${attrs}</div>
+        <p>造诣 Lv${p.masteryLevel} · ${esc(Album.masteryLevelName(m.level))} ${next == null ? '已满级' : m.xp + ' / ' + next}</p>
+        ${p.flame ? `<p>传灯加成已计入。${START_ATTR_KEYS.filter(k=>p.added[k]).map(k=>ATTR_NAMES[k]+' +'+p.added[k]).join('、')}</p>` : ''}
+        <p>${esc(sch.desc)}</p>
+        <p>${esc(sch.motto)} ${esc(sch.flavor)}</p>
+      </details>`;
+    submit.textContent = tutorial ? '以' + sch.name + '入门' : '以' + sch.name + '入局';
+  };
+  buttons.forEach((button,i) => {
+    button.addEventListener('click', () => choose(i));
+    button.addEventListener('keydown', e => {
+      const direction = {ArrowUp:-1,ArrowLeft:-1,ArrowRight:1,ArrowDown:1}[e.key];
+      if (!direction) return;
+      e.preventDefault();
+      const next = (i + direction + buttons.length) % buttons.length;
+      choose(next);
+      buttons[next].focus();
+    });
   });
-  schoolEl.querySelectorAll('.school-card').forEach(b =>
-    b.addEventListener('click', () => openLoadout(b.dataset.id, { tutorial })));
-  schoolEl.querySelector('[data-album]').addEventListener('click', () =>
-    albumUI.openAlbum({ onBack: () => { buildSchoolScreen({ tutorial }); } }));
-  schoolEl.querySelector('[data-codex]')?.addEventListener('click', () => codexUI.open('foes'));
-  schoolEl.querySelector('[data-save-transfer]')?.addEventListener('click', () => albumUI.openSaveTransfer());
-  schoolEl.querySelector('[data-content-test]')?.addEventListener('click', openContentTest);
-  const cont = schoolEl.querySelector('[data-continue]');
-  if (cont) cont.addEventListener('click', () => loadGame());
+  choose(first);
+  schoolEl.querySelector('[data-school-back]').addEventListener('click', () => {
+    if (tutorial) { setCodexSilent(false); openOnboardingHub(); return; }
+    openMainMenu({ resync:false });
+  });
+  submit.addEventListener('click', async () => {
+    if (submit.disabled) return;
+    const school = schools[selection];
+    if (!tutorial) return openLoadout(school.id, {tutorial});
+    submit.disabled = true;
+    try { await startGame(school.id, [], '小书生', {tutorial:true}); }
+    finally { submit.disabled = false; }
+  });
+  schoolEl.querySelector('[data-continue]')?.addEventListener('click', () => loadGame());
+}
+
+function schoolPromise(sch) {
+  const m = sch.schoolMechanics || {};
+  if (m.studySlotsPlus) return `多 ${m.studySlotsPlus} 个研修位，积心得问心`;
+  if (m.strategyChargePlus) return `多 ${m.strategyChargePlus} 份构思，安排步数`;
+  if (m.manuscriptCapPlus) return `多 ${m.manuscriptCapPlus} 个稿位，留稿润色`;
+  return sch.motto || sch.desc || sch.name;
 }
 
 /* ---------------------------------------------------- 版本测试页 */
@@ -582,7 +606,7 @@ function openLoadout(schoolId, opts = {}) {
   albumUI.openLoadout({
     schoolName: school.name,
     onStart: picked => openNameScreen(schoolId, picked, { tutorial }),
-    onBack: () => openSchoolScreen({ tutorial }),
+    onBack: () => openSchoolScreen({ tutorial, selected:school.id, resync:false }),
     onAlbum: () => albumUI.openAlbum({ onBack: () => {} })
   });
 }
@@ -599,7 +623,7 @@ async function openNameScreen(schoolId, loadout, opts = {}) {
 
 async function startGame(schoolId, loadout, playerName, opts = {}) {
   try { archiveLegacyRunSlots({ tutorial: opts.tutorial === true }); }
-  catch (_) { hud.toast('旧局备份空间不足，请先导出存档或释放浏览器存储后再开新局'); return; }
+  catch (_) { window.alert('旧局备份空间不足，请先导出存档或释放浏览器存储后再开新局'); return; }
   const tutorial = opts.tutorial === true;
   await ensureGameUi();   // 保证棋盘/HUD 就绪，且基于已完成合并的云端配置构建
   schoolEl.classList.remove('on');
@@ -1022,6 +1046,11 @@ function activateQueuedConfig() {
   if (albumUI) albumUI.cards = cfg.album || [];
   if (codexUI) codexUI.cfg = cfg;
   if (contentTestUI) contentTestUI.cfg = cfg;
+  const picker = schoolEl?.querySelector('.school-picker');
+  if (picker && schoolEl.classList.contains('on')) {
+    const selected = picker.querySelector('[aria-pressed="true"]')?.dataset.id;
+    buildSchoolScreen({ tutorial:picker.dataset.mode === 'tutorial', selected });
+  }
   if (hud && cfg.inspiration?.lowWarning) hud.lowWarning = cfg.inspiration.lowWarning;
   updateConfigStatus();
 }

@@ -2485,7 +2485,8 @@ export class Game {
     const cost = this.cfg.inspiration.scenicCost ?? 8;
     const state = this.sideQuestState();
     const hasRoute = (this.sideQuestConfig().routes || []).length > 0;
-    const action = await this.ui.askScenic(cell, cost, this.s.inspiration, { sideQuest: this.sideQuestJournal(), canStartSideQuest: hasRoute && !state.routeId });
+    const candidateCount = Math.min(3, eligibleTalents(this.cfg, this.s).length);
+    const action = await this.ui.askScenic(cell, cost, this.s.inspiration, { candidateCount, sideQuest: this.sideQuestJournal(), canStartSideQuest: hasRoute && !state.routeId });
     // 兼容旧 UI / 自动化测试的布尔返回：true 为访胜抽签，false 为离开。
     const go = action === true || action === 'draw';
     if (action === 'sidequest') { await this.beginSideQuest(cell); return; }

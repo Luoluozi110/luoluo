@@ -18,8 +18,7 @@ await withBrowser(visit => matrix(visit, async (page, shot) => {
   await page.click('[data-main-onboarding]');
   await page.click('[data-guide-start]');
   await page.click('.school-card[data-id=bowen]');
-  await page.click('#loadout-screen [data-start]');
-  await page.locator('#nameInput').press('Enter');
+  await page.click('[data-school-confirm]');
   await page.locator('#modalLayer .ob-intro [data-ok]').waitFor();
   await page.waitForTimeout(510);
   await shot('intro');

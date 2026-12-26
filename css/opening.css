@@ -1,0 +1,198 @@
+/* 卷首与择派共用一套纸色、印色、墨色。插图沿用棋盘书院，窄屏只取轻量版。 */
+#schoolScreen:has(.opening-book, .school-picker, .guide-shell) {
+  --pine: #164944; --seal: #9c3927; --umber: #765636; --line: #cbb795;
+  --book-ink: #202f2e; --tint: #fbf5e6;
+  --reading-font: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background:
+    radial-gradient(ellipse at 16% 5%, #56807988, transparent 58%),
+    repeating-linear-gradient(97deg,#ffedc006 0 1px,transparent 1px 5px),
+    linear-gradient(135deg, #214b49, #092725 90%);
+  color: var(--book-ink);
+  padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right))
+    calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
+}
+.opening-book, .school-picker {
+  flex: none; margin: auto; position: relative; isolation: isolate;
+  width: min(100%, 890px); color: var(--book-ink); border: 1px solid #f6dfa9;
+  box-shadow: 0 20px 50px #0013125e, inset 0 0 38px #925b180d;
+  border-radius: 12px; overflow: hidden;
+  background-color: var(--tint);
+  background-image: repeating-linear-gradient(97deg,#af854408 0 1px,transparent 1px 4px),
+    radial-gradient(ellipse at 0 90%, #dfd5ad3d, transparent 72%);
+}
+.opening-book::before, .school-picker::before {
+  content: ""; pointer-events:none; position:absolute; inset:6px; border:1px solid #b6935b91; border-radius:7px; z-index:1;
+}
+.opening-book button, .school-picker button {
+  color: inherit; background: none; border: 0; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; font: inherit; min-height: 44px;
+}
+.opening-book :is(button,a):focus-visible, .school-picker :is(button,summary):focus-visible {
+  outline: 3px solid #ba6418; outline-offset: 3px;
+}
+.opening-book { display: grid; grid-template-columns: 49% 1fr; min-height: 535px; }
+.book-landscape {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  position: relative; padding: 30px 0 18px 12px;
+  background: radial-gradient(ellipse at 40% 87%,#5fa59e42, transparent 69%),
+    radial-gradient(ellipse at 4% 20%,#bdb77f29, transparent 59%);
+}
+.book-heading { position: relative; text-align: center; }
+.book-heading h1 {
+  font: 600 clamp(44px, 5.5vw, 64px)/1.3 var(--font-song);
+  letter-spacing: .21em; padding-left: .21em; margin: 0; color: #173f3b;
+}
+.book-heading p { font: 16px/1.6 var(--font-song); letter-spacing: .29em; margin: 6px 0 0; color: var(--umber); }
+.book-mark {
+  width: 30px; aspect-ratio:1; display:inline-grid; place-items:center; font: 21px/1 var(--font-kai);
+  color: #fff3cb; background: var(--seal); border: 1px solid var(--seal); border-radius: 5px 3px 5px 2px;
+  box-shadow: inset 0 0 0 2px #f1bf8a91; transform: rotate(-6deg);
+}
+.book-heading .book-mark { position:absolute; left:100%; top:10%; }
+.book-island { width: min(96%,370px); height:auto; aspect-ratio:1; object-fit:contain; filter:drop-shadow(0 13px 9px #1f64402b); }
+.book-actions { padding: 40px 46px 35px 30px; align-self:center; }
+.opening-book .main-menu-primary { width:100%; overflow:visible; display:flex; flex-direction:column; gap:12px; margin:0; }
+.opening-book .entry-action, .school-picker .school-confirm button {
+  width: 100%; position: relative; text-align:left; padding: 14px 42px 14px 22px;
+  font: 16px/1.5 var(--reading-font); color: #fff9e8; background: var(--pine);
+  border: 1px solid #0e3b37; border-radius: 7px;
+  box-shadow: inset 0 0 0 3px #fff2c428, 0 3px 0 #092d2a;
+}
+.entry-action::after,.school-confirm button::after {
+  content: '→'; position:absolute; right:17px; top:50%; transform:translateY(-50%); font: 22px/1 var(--reading-font);
+}
+.opening-book .entry-action:first-child, .school-picker .school-confirm button {
+  background: var(--seal); border-color:#892f20; box-shadow:inset 0 0 0 3px #fed99a3b, 0 3px 0 #692419;
+}
+.opening-book .entry-action strong { display:block; font:600 21px/1.35 var(--font-song); letter-spacing:.12em; }
+.opening-book .entry-action span { display:block; margin-top:5px; color:#f4ebd3; font-size:14px; letter-spacing:.02em; }
+.opening-book .entry-action:hover, .school-picker .school-confirm button:hover { filter:brightness(1.09); }
+.opening-book .entry-action:active, .school-picker .school-confirm button:active { transform:translateY(2px); box-shadow:none; }
+.book-tools { display:grid; grid-template-columns: .92fr 1.24fr 1fr; margin-top:26px; padding: 10px 0; border-block: 1px solid var(--line); }
+.book-tools button, .book-legacy { font: 15px/1.4 var(--reading-font); color: var(--pine); }
+.book-tools button { min-height:54px; padding: 4px; }
+.book-tools button:hover, .book-legacy a:hover, .picker-head button:hover { color:var(--seal); text-decoration:underline; }
+.book-tools button:nth-child(3n+2) { border-inline:1px solid #aa946534; }
+.book-tools small { font: 12px/1.3 var(--reading-font); color:var(--umber); display:block; }
+.book-legacy { display:flex; justify-content:center; gap:12px; font-size:14px; margin-top:8px; }
+.book-legacy a { color:var(--umber); text-decoration:none; display:inline-flex; align-items:center; gap:6px; min-height:44px; padding-inline:10px; }
+
+/* 择派列表与选中详情分离，长典故按需展开。 */
+.school-picker { padding: 20px 32px 34px; width: min(100%, 840px); }
+.picker-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:20px;
+  padding-bottom:9px; border-bottom:1px solid var(--line); font: 15px/1.4 var(--reading-font); color:var(--seal); }
+.picker-head button { min-width:44px; padding-inline:0; color:var(--pine); }
+.picker-head .book-mark { width:26px; font-size:18px; margin-inline:10px; }
+.picker-content { display:grid; grid-template-columns: 1fr 1fr; gap:34px; align-items:center; }
+.picker-content h1 { font:600 27px/1.45 var(--font-song); margin:0 0 15px; color:#193f3b; letter-spacing:.04em; }
+.school-picker .school-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+.school-picker .school-card {
+  display:grid; grid-template-columns:42px 1fr auto; gap:12px; align-items:center;
+  margin:0; padding:12px; width:100%; max-width:none; min-height:78px; text-align:left;
+  background: #fffdf268; border: 1px solid var(--line); border-radius:7px; box-shadow:none;
+  transform:none; transition:background-color .14s ease, border-color .14s ease;
+}
+.school-picker .school-card:hover { transform:none; box-shadow:none; background:#f0eedc; border-color:var(--pine); }
+.school-picker .school-card[aria-pressed=true] { background:#e4ecdf; border-color:var(--pine); box-shadow:inset 0 0 0 1px var(--pine); }
+.school-seal {
+  width: 40px; aspect-ratio:1; display:grid; place-items:center;
+  border:1px solid currentColor; border-radius:50%; color:#8c5a2b;
+  font: 23px/1 var(--font-song); box-shadow:inset 0 0 0 2px #fff5df,inset 0 0 0 3px #cfa8689e;
+}
+.school-card:nth-child(2) .school-seal { border-radius: 11px 2px; }
+.school-card:nth-child(3) .school-seal { border-radius: 4px; transform:rotate(-5deg); }
+.school-card[aria-pressed=true] .school-seal { background:var(--pine); color:#fff6da; border-color:#244947; box-shadow:inset 0 0 0 2px var(--pine),inset 0 0 0 3px #f8d89c7d; }
+.school-choice { display:grid; gap:3px; color:var(--book-ink); }
+.school-choice strong { font:600 19px/1.35 var(--font-song); letter-spacing:.1em; }
+.school-choice > span { font:15px/1.4 var(--reading-font); }
+.school-selected { color:var(--pine); font:600 13px/1.5 var(--reading-font); visibility:hidden; }
+.school-card[aria-pressed=true] .school-selected { visibility:visible; }
+.school-inspect { color:#3f392e; font: 16px/1.65 var(--reading-font); }
+.school-facts { padding:14px; border:1px solid #d4bf95; border-radius:6px; background:#f1e7ce99; }
+.school-facts > div:first-child { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:2px 6px; }
+.school-facts strong { font:600 21px/1.55 var(--font-song); color:var(--pine); }
+.school-facts span { font-size:14px; }
+.school-facts small { display:inline-block; padding-left:4px; color:var(--umber); }
+.school-formula { font-size:14px; margin-top:5px; font-variant-numeric:tabular-nums; }
+.school-price { margin: 12px 0 0; font-size:15px; }
+.school-more summary { color:var(--pine); cursor:pointer; line-height:1.5; padding-block:11px; font-size:14px; }
+.school-more p { margin:8px 0; font-size:14px; }
+.school-values { display:grid; grid-template-columns:repeat(3,1fr); text-align:center; gap:4px; background:#ebead9; padding:6px; }
+.school-confirm { padding-top:12px; border-top:1px dashed var(--line); }
+.school-picker .school-confirm button { font:600 19px/1.5 var(--font-song); text-align:center; letter-spacing:.08em; padding:10px 30px; }
+.school-confirm small { display:block; margin-top:10px; font-size:13px; text-align:center; color:#67573f; }
+.school-confirm button[disabled] { opacity:.68; }
+body:has(#schoolScreen.on .opening-book) #soundToggle,
+body:has(#schoolScreen.on .school-picker) #soundToggle { left:calc(var(--safe-left) + 12px); top:calc(var(--safe-top) + 12px); }
+
+@media (max-width:780px) {
+  .opening-book, .school-picker { width: min(100%,440px); }
+  .opening-book { display:flex; flex-direction:column; min-height:0; }
+  .book-landscape { padding:20px 0 0; background:radial-gradient(ellipse at 48% 42%,#73a69e35, transparent 72%); }
+  .book-heading h1 { font-size:42px; }
+  .book-heading p { margin-top:1px; font-size:14px; letter-spacing:.19em; }
+  .book-heading .book-mark { width:24px; font-size:17px; }
+  .book-island { height:clamp(118px,27dvh,236px); width:100%; }
+  .book-actions { width:100%; padding: 0 22px 10px; }
+  .opening-book .entry-action { padding:9px 30px 9px 17px; }
+  .opening-book .entry-action strong { font-size:19px; }
+  .opening-book .entry-action span { margin-top:1px; font-size:13px; }
+  .book-tools { margin-top:19px; padding:6px 0; }
+  .book-tools button { padding:4px 1px; min-height:45px; font-size:14px; }
+  .book-legacy { margin-top:0; }
+  .school-picker { padding: 10px 18px 18px; }
+  .picker-head { margin-bottom:10px; padding-bottom:4px; font-size:14px; }
+  .picker-content { grid-template-columns:1fr; gap:14px; }
+  .picker-content h1 { font-size:23px; margin-bottom:10px; }
+  .school-picker .school-grid { gap:7px; }
+  .school-picker .school-card { min-height:67px; padding:8px 10px; grid-template-columns:36px 1fr auto; gap:8px; }
+  .school-seal { width:35px; font-size:20px; }
+  .school-choice strong { font-size:18px; }
+  .school-choice > span { font-size:14px; }
+  .school-facts { padding:8px 10px; }
+  .school-facts span { font-size:13px; }
+  .school-formula { margin-top:0; }
+  .school-price { font-size:14px; line-height:1.55; margin-top:8px; }
+  .school-confirm { padding-top:10px; }
+  .school-confirm small { font-size:12px; }
+  body:has(#schoolScreen.on .school-picker) #soundToggle { display:none; }
+}
+@media (max-width:380px), (max-height:680px) {
+  #schoolScreen:has(.opening-book, .school-picker) {
+    padding:calc(8px + var(--safe-top)) calc(8px + var(--safe-right))
+      calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left));
+  }
+  .book-island { height:clamp(110px,23dvh,160px); }
+  .school-picker { padding: 9px 14px 15px; }
+  .school-picker .school-card { gap:6px; padding:7px; min-height:61px; }
+  .school-choice { gap:1px; }
+  .school-choice > span { font-size:13px; }
+  .school-formula { font-size:13px; }
+  .school-facts small { font-size:11px; }
+  .school-facts > div:first-child { gap:2px; }
+  .school-facts strong { font-size:18px; }
+  .school-facts span { font-size:12px; }
+  .picker-head { margin-bottom:5px; }
+  .picker-content { gap:10px; }
+}
+@media (orientation:landscape) and (max-height:520px) {
+  .opening-book { width:min(100%,736px); display:grid; grid-template-columns:42% 1fr; min-height:0; }
+  .book-landscape { padding:0; }
+  .book-heading h1 { font-size:36px; }
+  .book-heading p { font-size:14px; }
+  .book-actions { padding:18px 24px 9px 0; }
+  .opening-book .entry-action { padding-block:7px; }
+  .book-tools { margin-top:14px; padding:3px 0; }
+  .book-legacy { margin:0; }
+  .school-picker { width:min(100%,805px); padding:10px 17px 14px; }
+  .picker-head { margin-bottom:4px; padding-bottom:0; }
+  .picker-content { grid-template-columns:1fr 1fr; gap:18px; }
+  .picker-content h1 { font-size:19px; margin-bottom:7px; }
+  .school-picker .school-grid { gap:6px; }
+  .school-picker .school-card { min-height:61px; padding:5px 9px; gap:6px; }
+  .school-price { font-size:14px; margin:6px 0 0; }
+  .school-facts { padding:6px 10px; }
+  .school-confirm { padding-top:7px; }
+  .school-more summary { padding-block:10px; }
+  body:has(#schoolScreen.on .school-picker) #soundToggle { display:none; }
+}

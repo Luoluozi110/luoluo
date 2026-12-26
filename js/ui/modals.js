@@ -721,7 +721,8 @@ export class Modals {
   /* ---------------------------------------------------- 名胜格·访胜抽签 */
   askScenic(cell, cost = 8, curInsp = Infinity, sideQuestMeta = {}) {
     return new Promise(resolve => {
-      const canDraw = curInsp >= cost;
+      const count = sideQuestMeta.candidateCount ?? 3;
+      const canDraw = curInsp >= cost && count > 0;
       const journal = sideQuestMeta && sideQuestMeta.sideQuest;
       const activeRoute = journal && journal.route;
       const offerPending = !!(journal && journal.state && journal.state.talentOfferGenerated && !journal.state.talentClaimedId && !journal.state.talentOfferExpired);
@@ -736,8 +737,8 @@ export class Modals {
           <hr class="hr-ink"/>
           <div class="bimg" aria-hidden="true">${LANDMARK_ART[artKey] || LANDMARK_ART.yuyuan}</div>
           <div style="font-size:17px;line-height:1.9">驻足名胜，可焚香祈愿、抽签问文心，也可由此另启一段行路。</div>
-          <div class="rewards">访胜问心：消耗灵感 ${cost} 点，随机抽取一枚尚未拥有的文心</div>
-          <div class="warn" style="color:#b23a2e">${canDraw ? '抽签后灵感将减少，请斟酌' : '当前灵感不足，无法抽签'}</div>
+          <div class="rewards">${count ? `先看至多 ${count} 枚文心，择一消耗 ${cost} 灵感。` : '暂时没有可选文心。'}</div>
+          <div class="warn" style="color:#923623">${curInsp < cost ? '灵感不足，暂时无法问心。' : '离开不扣灵感。'}</div>
           ${activeRoute ? `<div class="dianggu" style="margin-top:10px;text-align:left"><b>行卷 · ${esc(activeRoute.name)}</b><br/>当前：${esc((journal.state || {}).stage || '进行中')}。名胜不会更换你的路线。</div>` : ''}
           <div class="btn-row">
             <button class="btn btn-primary" data-go="draw" ${canDraw ? '' : 'disabled style="opacity:.45;cursor:not-allowed"'}>访胜问心</button>
