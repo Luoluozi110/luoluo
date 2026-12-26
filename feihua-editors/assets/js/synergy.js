@@ -172,7 +172,7 @@
       else if (ef.type === "dice_plus" && !(Number(ef.value) > 0)) errors.push("第 " + (i + 1) + " 条 dice_plus 的 value 须 > 0");
       else if (ef.type === "crit" && !(Number(ef.chance) > 0)) errors.push("第 " + (i + 1) + " 条 crit 的 chance 须 > 0");
       else if (["comeback", "style_switch_pct", "manuscript_pct", "streak_pct"].includes(ef.type) && !(Number(ef.value) > 0)) errors.push("第 " + (i + 1) + " 条效果加成须 > 0");
-      else if (["insp_battle_recover", "palace_insp", "insp_on_quiz"].includes(ef.type) && !(Number(ef.value) > 0)) errors.push("第 " + (i + 1) + " 条灵感回复须 > 0");
+      else if (["insp_battle_recover", "palace_insp", "insp_on_quiz"].includes(ef.type) && !(Number(ef.value) > 0 || (ef.type === "palace_insp" && Number(ef.startValue) > 0 && Number(ef.value) === 0))) errors.push("第 " + (i + 1) + " 条灵感回复须 > 0");
     });
     const effectIds = s.effects.map(e => e.effectId).filter(Boolean);
     if (new Set(effectIds).size !== effectIds.length) errors.push("同一羁绊内 effectId 不可重复");
@@ -189,8 +189,8 @@
       case "syn_pct": return "论战得分 +" + Math.round((ef.value || 0) * 100) + "%";
       case "style_pct": return (STYLE_NAME[ef.style] || ef.style) + "体得分 +" + Math.round((ef.value || 0) * 100) + "%";
       case "theme_pct": return "指定题材得分 +" + Math.round((ef.value || 0) * 100) + "%";
-      case "palace_pct": return "殿试得分 +" + Math.round((ef.value || 0) * 100) + "%";
-      case "on_win_bonus": return "以" + (STYLE_NAME[ef.style] || ef.style) + "出战获胜 +" + (ef.value || 0);
+      case "palace_pct": return "殿试作品得分 +" + Math.round((ef.value || 0) * 100) + "%";
+      case "on_win_bonus": return "以" + (STYLE_NAME[ef.style] || ef.style) + "出战获胜，心得 +" + (ef.value || 0);
       case "dice_plus": return "灵感骰 +" + (ef.value || 0);
       case "dice_pattern": return "骰组「" + (ef.pattern || 'six') + "」触发 +" + Math.round((ef.value || 0) * 100) + "%";
       case "extra_dice_pct": return "每枚追加骰 +" + Math.round((ef.value || 0) * 100) + "%";
@@ -205,7 +205,7 @@
       case "style_switch_pct": return "换体时得分 +" + Math.round((ef.value || 0) * 100) + "%、心得 +" + (ef.insight || 0);
       case "manuscript_pct": return "每 " + (ef.step || 0) + " 稿页得分 +" + Math.round((ef.value || 0) * 100) + "%（最多 " + Math.round((ef.cap || 0) * 100) + "%）";
       case "streak_pct": return "连捷 " + (ef.minStreak || 0) + " 场后得分 +" + Math.round((ef.value || 0) * 100) + "%";
-      case "palace_insp": return "殿试每场灵感 +" + (ef.value || 0);
+      case "palace_insp": return [ef.startValue && "入殿灵感 +" + ef.startValue, ef.value && "开场灵感 +" + ef.value].filter(Boolean).join("。");
       case "insp_on_quiz": return "有效答题灵感 +" + (ef.value || 0) + "（限 " + (ef.maxTriggers || 0) + " 次）";
       case "restraint_pct": return "未发动论战主动文心时得分 +" + Math.round((ef.value || 0) * 100) + "%";
       default: return ef.type;
@@ -311,7 +311,7 @@
       return `<label>连捷场数<input type="number" class="syn-min-streak" value="${ef.minStreak || 0}" step="1" min="1"/></label>
               <label>得分比例<input type="number" class="syn-val" value="${ef.value || 0}" step="0.01" min="0"/></label>`;
     if (ef.type === "palace_insp")
-      return `<label>每场回复<input type="number" class="syn-val" value="${ef.value || 0}" step="1" min="0"/></label>`;
+      return `<label>开场回复<input type="number" class="syn-val" value="${ef.value || 0}" step="1" min="0"/></label>`;
     if (ef.type === "insp_on_quiz")
       return `<label>每次回复<input type="number" class="syn-val" value="${ef.value || 0}" step="1" min="0"/></label>
               <label>每局次数<input type="number" class="syn-max-triggers" value="${ef.maxTriggers || 0}" step="1" min="1"/></label>`;

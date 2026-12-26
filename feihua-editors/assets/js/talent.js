@@ -52,7 +52,7 @@
     comeback: "背水一战（灵感 ≤ 阈值时本场得分 +value%）",
     armory_pct: "学富五车（每 step 枚文心，算分属性 +value%）",
     study_bonus: "转益多师（败/平心得额外 +value）",
-    palace_insp: "金殿对策（殿试每场开场灵感 +value）",
+    palace_insp: "金殿对策（殿试开场灵感 +value）",
     start_insp: "胸有成竹（获得时灵感一次性 +value）",
     insp_turn_regen: "持有回灵（每回合开始恢复 +value 灵感）",
     insp_on_quiz: "活水源头（答对/抉择额外恢复，限次）",
@@ -554,7 +554,7 @@
       case "crit": return Math.round((eff.chance || 0) * 100) + "% 概率得分 ×" + (eff.mult || 0);
       case "copy_affinity": return "复制对手所选风格的相性加成";
       case "dice_mult": return "普通灵感骰每点乘区 +" + (eff.value || 0) + "%";
-      case "palace_pct": return "殿试三场得分 +" + Math.round((eff.value || 0) * 100) + "%";
+      case "palace_pct": return (eff.startInspiration ? "入殿灵感 +" + eff.startInspiration + "。" : "") + "殿试作品得分 +" + Math.round((eff.value || 0) * 100) + "%";
       case "fixed_dice": return "灵感波动锁定为固定 +" + (eff.value || 0);
       case "planned_dice": return "可指定下次灵感骰为 1—" + (eff.maxValue || 6) + " 点；本局每次使用消耗递增（首用 " + (eff.baseCost || 5) + "，每次 +" + (eff.costStep || 2) + "）";
       case "unlock_lian": return "解锁「联圣流」";
@@ -580,7 +580,7 @@
       case "comeback": return "灵感 ≤ " + (eff.threshold || 12) + " 的绝境中，本场得分 +" + Math.round((eff.value || 0) * 100) + "%";
       case "armory_pct": return "每拥有 " + (eff.step || 3) + " 枚文心，算分属性 +" + Math.round((eff.value || 0) * 100) + "%";
       case "study_bonus": return "败北或平局时心得 +" + (eff.value || 0);
-      case "palace_insp": return "殿试每场开场，灵感 +" + (eff.value || 0);
+      case "palace_insp": return [eff.startValue && "入殿灵感 +" + eff.startValue, eff.value && "开场灵感 +" + eff.value, eff.scorePct && "殿试作品得分 +" + Math.round(eff.scorePct * 100) + "%"].filter(Boolean).join("。");
       case "start_insp": return "获得此文心时，灵感一次性 +" + (eff.value || 0);
       case "insp_turn_regen": return "持有时，每回合开始恢复灵感 +" + (eff.value || 0);
       case "insp_on_quiz": return "答对/完成抉择额外 +" + (eff.value || 0) + " 灵感（每局最多 " + (eff.maxTriggers || 0) + " 次）";
@@ -794,7 +794,7 @@
       </div>`;
     }
     if (type === "study_bonus" || type === "palace_insp" || type === "start_insp" || type === "insp_turn_regen" || type === "insp_max") {
-      const lbl = type === "study_bonus" ? "败/平心得额外 +" : type === "palace_insp" ? "殿试每场开场灵感 +" : type === "start_insp" ? "获得时灵感一次性 +" : type === "insp_turn_regen" ? "持有时每回合开始恢复 +" : "本局灵感上限永久 +";
+      const lbl = type === "study_bonus" ? "败/平心得额外 +" : type === "palace_insp" ? "殿试开场灵感 +" : type === "start_insp" ? "获得时灵感一次性 +" : type === "insp_turn_regen" ? "持有时每回合开始恢复 +" : "本局灵感上限永久 +";
       return `<div class="field" style="margin:6px 0"><label>${lbl}</label>
         <input type="number" class="tal-value" value="${eff.value || 0}" step="1" min="0"/></div>`;
     }

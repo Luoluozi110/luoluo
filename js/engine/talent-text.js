@@ -66,7 +66,10 @@ export function talentEffectText(t) {
     case 'crit': return `${Math.round((e.chance || 0) * 100)}% 概率神来之笔，得分 ×${e.mult}`;
     case 'attr_flat': return Object.entries(e.attrs || {}).map(([k, v]) => `${ATTR_NAMES[k]} +${v}`).join('　');
     case 'unlock_lian': return '解除联力 8 点门槛';
-    case 'palace_pct': return `殿试每场得分 +${Math.round((e.value || 0) * 100)}%`;
+    case 'palace_pct': {
+      const entry = Number(e.startValue ?? e.startInspiration) || 0;
+      return (entry > 0 ? '进入殿试，灵感 +' + entry + '。' : '') + '殿试作品得分 +' + Math.round((e.value || 0) * 100) + '%';
+    }
     case 'insp_on_win': return `每场论战取胜，灵感 +${e.value || 0}`;
     case 'draw_bonus': return `平局时，心得 +${e.value || 0}`;
     case 'insp_on_talent': return `每获得一枚新文心，灵感 +${e.value || 0}`;
@@ -78,7 +81,14 @@ export function talentEffectText(t) {
     case 'comeback': return `灵感 ≤${e.threshold || 0} 时，本场得分 +${Math.round((e.value || 0) * 100)}%`;
     case 'armory_pct': return `每拥有 ${e.step || 0} 枚文心，六维算分属性 +${Math.round((e.value || 0) * 100)}%${e.cap ? `（上限 ${Math.round(e.cap * 100)}%）` : ''}`;
     case 'study_bonus': return `败北或平局时，心得 +${e.value || 0}${e.nextBattlePct ? `；下一场得分 +${Math.round(e.nextBattlePct * 100)}%` : ''}`;
-    case 'palace_insp': return `殿试每场开场，灵感 +${e.value || 0}${e.startValue ? `；入场先 +${e.startValue}` : ''}`;
+    case 'palace_insp': {
+      const entry = Number(e.startValue ?? e.startInspiration) || 0;
+      const parts = [];
+      if (entry > 0) parts.push('进入殿试，灵感 +' + entry);
+      if (Number(e.value) > 0) parts.push('殿试开场，灵感 +' + e.value);
+      if (Number(e.scorePct) > 0) parts.push('殿试作品得分 +' + Math.round(e.scorePct * 100) + '%');
+      return parts.join('。') || '殿试灵感 +0';
+    }
     case 'start_insp': return `获得时，灵感一次性 +${e.value || 0}`;
     case 'insp_turn_regen': return `持有时，每回合开始恢复灵感 +${e.value || 0}${e.thresholdRatio ? `（低于上限 ${Math.round(e.thresholdRatio * 100)}% 时）` : ''}${e.onTalent ? `；新得文心时 +${e.onTalent}` : ''}`;
     case 'insp_on_quiz': return `答对/完成抉择额外 +${e.value || 0} 灵感（每局最多 ${e.maxTriggers || 0} 次）`;
