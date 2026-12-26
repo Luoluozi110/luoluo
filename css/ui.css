@@ -2132,3 +2132,7 @@ button.album-card:hover { transform: translateY(-4px); box-shadow: 0 10px 22px r
   #battleStage.on[data-phase] { --bt-width:100%; padding-block:6px; }
   #battleStage[data-phase] .bt-banner { margin:0; }
 }
+
+@media (prefers-reduced-motion:reduce) {
+  #battleStage.on, #battleStage.on * { animation:none!important; transition:none!important; }
+}

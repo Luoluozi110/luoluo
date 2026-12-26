@@ -193,8 +193,9 @@ function weaknessHintOne(w, ctx, styleNames, mannerNames, sigName, mech) {
         ? w.fullClose.map(s => styleNames[s]).filter(Boolean).join('、') : null;
       const npcS = w.npcStyle && styleNames[w.npcStyle];
       const pr = w.partialReduction;
-      if (full) return `${npcS ? "对手用" + npcS + "时，" : ""}「${weaName}」：选${full}可关闭「${sigName}」。${pr?.style?.length ? `选${pr.style.map(s => styleNames[s] || s).join('、')}时，招牌保留 ${pctStr(pr.retention ?? 0.5)}。` : ''}`;
-      if (pr && pr.style) return `临题有人言：「${weaName}」——绕开${npcS || ''}体、转作${pr.style.map(s => styleNames[s]).join('、')}，其「${sigName}」当见颓势。`;
+      const reduced = pr?.style?.filter(key => styleNames[key]) || [];
+      if (full) return `${npcS ? "对手用" + npcS + "时，" : ""}「${weaName}」：选${full}可关闭「${sigName}」。${reduced.length ? `选${reduced.map(s => styleNames[s]).join('、')}时，招牌保留 ${pctStr(pr.retention ?? 0.5)}。` : ''}`;
+      if (reduced.length) return `临题有人言：「${weaName}」——绕开${npcS || ''}体、转作${reduced.map(s => styleNames[s]).join('、')}，其「${sigName}」当见颓势。`;
       return `临题有人言：「${weaName}」——勿随其常用文体落笔，另辟蹊径或可制之。`;
     }
     case 'wea_switch_style':

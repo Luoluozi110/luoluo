@@ -149,8 +149,9 @@ export class BattleStage {
     const topicLead = copyText('topicLead', '题目「{topic}」，题材为「{theme}」。', { topic: session.topic, theme: session.themeName });
     const first = session.tutorialFirstBattle && !session.practice;
     const npc = session.npc;
-    const art = npc.id === 'zhou_xiaoman' && document.documentElement.dataset.quality !== 'low'
-      ? 'assets/portraits/zhou-xiaoman' : null;
+    const art = ['zhou_xiaoman','chen_yanqiu','wang_shilang'].includes(npc.id)
+      && document.documentElement.dataset.quality !== 'low'
+      ? 'assets/portraits/' + npc.id.replaceAll('_','-') : null;
     const ctx = { styleNames: STYLE_NAMES, mannerNames: session.mannerNames || {}, intentLocked: session.intentLocked };
     const publicHints = session._mechValid ? intentHint(npc,session.intentLocked,ctx) : [];
     const disclosed = publicHints.find(h => h.tag === '行藏' || h.tag === '立意' || h.tag === '战策');
@@ -160,7 +161,7 @@ export class BattleStage {
     brief.className = 'bt-brief';
     brief.innerHTML = `<div class="bt-brief-text">
       <span class="bt-rank">${esc(npc.title || '拦路请教')}</span>
-      <strong>${esc(npc.fullName || npc.name)}</strong>
+      <strong>${esc(npc.name || npc.fullName)}</strong>
       <div class="bt-intent">${esc(disclosed?.title || (npc.style ? opponentFocus : '静候你落笔'))}</div>
       ${sig && session._mechValid ? `<span class="bt-signature">${esc(sig.name)}</span>` : ''}
       <div class="bt-selected"></div>
