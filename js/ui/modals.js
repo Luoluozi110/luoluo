@@ -1,3 +1,4 @@
+import { manageDialogFocus } from './dialog-focus.js';
 import { echoArt, echoCue } from './echo-art.js';
 import { talentEffectText } from '../engine/talent-text.js';
 export { talentEffectText };
@@ -187,11 +188,12 @@ export class Modals {
     ov.className = 'overlay ' + (cls || '');
     ov.innerHTML = html;
     this.layer.appendChild(ov);
+    manageDialogFocus(this.layer, ov);
 
     // 软键盘/动态视口变化时，把弹窗中当前聚焦的输入控件带回可视区。
     const keepFocusedControlVisible = () => {
       const active = document.activeElement;
-      if (active && ov.contains(active) && typeof active.scrollIntoView === 'function') {
+      if (active?.matches?.('textarea, input, select, [contenteditable=true]') && ov.contains(active) && typeof active.scrollIntoView === 'function') {
         active.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
       }
     };
@@ -207,37 +209,20 @@ export class Modals {
     }
     return ov;
   }
-  enableDismissibleDialog(ov) {
-    const previous = document.activeElement;
-    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
-    ov.setAttribute('aria-label', ov.querySelector('h2, h3')?.textContent || '详情');
-    const controls = () => [...ov.querySelectorAll('button:not(:disabled), summary, [tabindex="0"]')].filter(e => e.getClientRects().length);
-    const onKey = e => {
-      if (this.layer.lastElementChild !== ov) return;
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.close(ov); }
-      if (e.key === 'Tab') {
-        const list = controls(), i = list.indexOf(document.activeElement);
-        if (!list.length) return;
-        if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === list.length - 1)) {
-          e.preventDefault(); list[e.shiftKey ? list.length - 1 : 0].focus();
-        }
-      }
-    };
-    ov.addEventListener('keydown', onKey);
-    ov._restoreFocus = () => { if (previous?.isConnected) previous.focus({ preventScroll: true }); };
-    controls()[0]?.focus({ preventScroll: true });
+  enableDismissibleDialog(ov, onDismiss = () => this.close(ov)) {
+    ov._dismiss = onDismiss;
   }
 
   close(ov) {
-    if (!ov) return;
-    if (ov._removeViewportListener) ov._removeViewportListener();
+    if (!ov || ov.inert) return;
+    ov._removeViewportListener?.();
+    ov.inert = true;
+    ov.style.pointerEvents = 'none';
+    // 在下个弹窗创建之前同步归还焦点，旧弹窗淡出后不再抢走新弹窗的焦点。
+    ov._restoreFocus?.();
     ov.style.transition = 'opacity .2s';
     ov.style.opacity = '0';
-    setTimeout(() => {
-      if (ov._removeViewportListener) ov._removeViewportListener();
-      ov.remove();
-      ov._restoreFocus?.();
-    }, 210);
+    setTimeout(() => ov.remove(), 210);
   }
 
   /* ---------------------------------------------------- 考题格 */
@@ -335,7 +320,10 @@ export class Modals {
     const cdEl = ov.querySelector('.countdown');
     if (cdEl) cdEl.style.display = 'none';
 
-    await new Promise(res => box.querySelector('[data-ok]').addEventListener('click', res));
+    const confirm = box.querySelector('[data-ok]');
+    confirm.focus({preventScroll:true});
+    confirm.scrollIntoView?.({block:'nearest'});
+    await new Promise(res => confirm.addEventListener('click', res));
     this.close(ov);
     this._quizOv = null;
   }

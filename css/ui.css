@@ -2277,3 +2277,12 @@ body:has(#modalLayer .overlay:not(.gameMenu):not(.is-hidden)) #menuBtn:not(.on) 
   border-radius:8px; padding:10px 15px; color:#fff9e8; background:#234845;
   line-height:1.5; font-size:15px; text-align:center; pointer-events:none;
 }
+
+/* 弹窗中的键盘焦点随内容滚动，正文容器用内框避免被上层裁切。 */
+#modalLayer .overlay :is(button,input,textarea,select,summary,a[href],[tabindex="0"]):focus-visible {
+  outline:3px solid #285c59; outline-offset:2px;
+  scroll-margin-block:12px;
+}
+#modalLayer [role="dialog"][tabindex="-1"]:focus-visible {
+  outline:2px solid #35665e; outline-offset:-4px;
+}

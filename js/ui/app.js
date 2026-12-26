@@ -410,6 +410,7 @@ function openMainSettings() {
   };
   let ov = modals.open(render(), 'mainSettings');
   const bind = () => {
+    modals.enableDismissibleDialog(ov);
     bindSoundControls(ov);
     ov.querySelector('[data-setting-quality]')?.addEventListener('click', () => {
       setTier(getTier() === 'low' ? 'high' : 'low');
@@ -445,6 +446,7 @@ function openMainHelp() {
       <button class="btn btn-primary menu-item" data-help-back>返回主菜单</button>
     </div>`;
   const ov = modals.open(html, 'mainHelp');
+  modals.enableDismissibleDialog(ov);
   ov.querySelector('[data-help-back]')?.addEventListener('click', () => modals.close(ov));
   ov.addEventListener('click', e => { if (e.target === ov) modals.close(ov); });
 }
@@ -929,6 +931,7 @@ function showMenu() {
       </div>
     </div>`;
   const ov = modals.open(html, 'gameMenu');
+  modals.enableDismissibleDialog(ov, closeMenu);
   menuOv = ov;
   if (menuEl) menuEl.classList.add('on');
   ov.querySelector('[data-save]')?.addEventListener('click', () => { saveGame(); closeMenu(); });
@@ -1258,6 +1261,7 @@ function openCustomConfig() {
       </details>
     </div>`;
   const ov = modals.open(html, 'customConfig');
+  modals.enableDismissibleDialog(ov);
   const ta = ov.querySelector('#cfgTA');
   if (customProject) ta.value = JSON.stringify(customProject, null, 2);
   const fileInput = ov.querySelector('#cfgFile');
