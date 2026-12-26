@@ -5,9 +5,9 @@ import fs from 'node:fs';
 const app = fs.readFileSync(new URL('../js/ui/app.js', import.meta.url), 'utf8');
 const album = fs.readFileSync(new URL('../js/ui/album.js', import.meta.url), 'utf8');
 
-// 主菜单：选流派页必须有独立入口并绑定完整存档弹窗。
-assert.match(app, /data-save-transfer>存档码（导入／导出）/);
-assert.match(app, /schoolEl\.querySelector\('\[data-save-transfer\]'\).*openSaveTransfer/s);
+// 主菜单：首页工具栏必须有独立入口并绑定完整存档弹窗。
+assert.match(app, /data-main-save-transfer>存档码</);
+assert.match(app, /schoolEl\.querySelector\('\[data-main-save-transfer\]'\).*openSaveTransfer/);
 
 // 局内菜单：必须有独立入口，且导出前强制保存当前瞬时对局状态。
 assert.match(app, /menu-item" data-save-transfer>存档码（导入／导出）/);
