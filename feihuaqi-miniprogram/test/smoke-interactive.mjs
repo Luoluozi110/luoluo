@@ -55,6 +55,7 @@ function onEvent(evt) {
       return true;
     }
 
+    case 'quizResult':
     case 'sky': {
       evt.resolve(undefined);
       return true;
@@ -120,8 +121,17 @@ function onEvent(evt) {
       return true;
     }
 
+    case 'hiddenFinal':
+      evt.resolve(false);
+      return true;
+    case 'sideQuest':
+    case 'sideQuestAct':
+    case 'sideQuestFinal':
+    case 'journal':
+      evt.resolve(view.options.find(o=>!o.disabled).value);
+      return true;
     default: {
-      // 仍未实装的界面：不接管，由适配器自动应答兜底
+      // 新增选择必须先加入模拟操作，否则验收失败
       stats.other[evt.key] = (stats.other[evt.key] || 0) + 1;
       stats.fallback++;
       return false;
@@ -154,6 +164,6 @@ console.log(
 );
 console.log(`  仍未实装而走兜底的界面：${JSON.stringify(stats.other)}`);
 
-const ok = !!px && px.total > 0 && stats.taken > 0;
+const ok = stats.fallback === 0 && !!px && px.total > 0 && stats.taken > 0;
 console.log(`\n${ok ? '真实交互通道通过：玩家决策全部由页面接管并驱动引擎。' : '通道未走通，需排查。'}`);
 if (!ok) process.exit(1);

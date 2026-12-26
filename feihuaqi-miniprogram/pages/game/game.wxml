@@ -35,9 +35,14 @@
 
   <view wx:if="{{toast}}" class="toast">{{toast}}</view>
 
-  <view wx:if="{{!summary && !dialog}}" class="actions">
+  <view wx:if="{{failed}}" class="actions">
+    <text>本回合中断，请从最近一次存档恢复。</text>
+    <view class="fh-btn fh-btn--primary" bindtap="retryTurn">读取存档</view>
+    <view class="fh-btn" bindtap="backToMenu">返回菜单</view>
+  </view>
+  <view wx:elif="{{!summary && !dialog}}" class="actions">
     <view class="fh-btn fh-btn--primary" bindtap="nextTurn">{{busy ? '推演中…' : '下一步'}}</view>
-    <view class="fh-btn" bindtap="autoRun">{{running ? '推演中…' : '自动推演到结算'}}</view>
+    <view class="fh-btn" bindtap="autoRun">{{running ? '推演中…' : '自动行棋至下次选择'}}</view>
     <view class="fh-btn" bindtap="backToMenu">返回</view>
   </view>
 
@@ -54,9 +59,9 @@
           wx:for="{{dialog.view.options}}"
           wx:key="index"
           data-index="{{item.index}}"
-          bindtap="selectOption"
+          data-request="{{dialog.requestId}}" bindtap="selectOption"
         >{{item.text}}</view>
-        <view class="dlg__confirm fh-btn fh-btn--primary" bindtap="confirmDialog">落笔作答</view>
+        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">落笔作答</view>
       </block>
 
       <!-- 奇遇 -->
@@ -68,44 +73,52 @@
           wx:for="{{dialog.view.options}}"
           wx:key="index"
           data-index="{{item.index}}"
-          bindtap="selectOption"
+          data-request="{{dialog.requestId}}" bindtap="selectOption"
         >
           <text>{{item.text}}</text>
           <text wx:if="{{item.desc}}" class="dlg__opt-desc">{{item.desc}}</text>
         </view>
-        <view class="dlg__confirm fh-btn fh-btn--primary" bindtap="confirmDialog">就此决定</view>
+        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">就此决定</view>
       </block>
 
-      <!-- 天象 -->
-      <block wx:elif="{{dialog.key === 'sky'}}">
-        <view class="dlg__title">{{dialog.view.name}}</view>
-        <view class="dlg__scenario">{{dialog.view.desc}}</view>
-        <view class="dlg__confirm fh-btn fh-btn--primary" bindtap="confirmDialog">记下了</view>
+      <!-- 天象、隐藏终局与支线选择 -->
+      <block wx:elif="{{dialog.generic || dialog.key === 'sky' || dialog.key === 'quizResult'}}">
+        <view class="dlg__title">{{dialog.view.title || dialog.view.name}}</view>
+        <view class="dlg__scenario">{{dialog.view.text || dialog.view.desc}}</view>
+        <view wx:for="{{dialog.view.options}}" wx:key="index"
+          class="dlg__opt {{item.disabled ? 'dlg__opt--off' : ''}} {{dialog.selected === item.index ? 'dlg__opt--on' : ''}}"
+          data-index="{{item.index}}" data-request="{{dialog.requestId}}" bindtap="selectOption">
+          <text>{{item.text}}</text>
+          <text wx:if="{{item.desc}}" class="dlg__opt-desc">{{item.desc}}</text>
+        </view>
+        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">确认</view>
+        <view wx:if="{{dialog.view.cancelText}}" class="fh-btn" data-request="{{dialog.requestId}}" bindtap="cancelChoice">{{dialog.view.cancelText}}</view>
       </block>
 
       <!-- 博闻抉择 -->
       <block wx:elif="{{dialog.key === 'bowen'}}">
         <view class="dlg__title">博闻抉择</view>
         <view class="dlg__scenario">所积所学，可作何种取舍？</view>
-        <view class="dlg__opt {{dialog.selected === 0 ? 'dlg__opt--on' : ''}}" data-index="0" bindtap="selectOption">专攻一体</view>
-        <view class="dlg__opt {{dialog.selected === 1 ? 'dlg__opt--on' : ''}}" data-index="1" bindtap="selectOption">以学驭战</view>
-        <view class="dlg__opt {{dialog.selected === 2 ? 'dlg__opt--on' : ''}}" data-index="2" bindtap="selectOption">兼收并蓄</view>
-        <view class="dlg__confirm fh-btn fh-btn--primary" bindtap="confirmDialog">依此而行</view>
+        <view class="dlg__opt {{dialog.selected === 0 ? 'dlg__opt--on' : ''}}" data-index="0" data-request="{{dialog.requestId}}" bindtap="selectOption">专攻一体</view>
+        <view class="dlg__opt {{dialog.selected === 1 ? 'dlg__opt--on' : ''}}" data-index="1" data-request="{{dialog.requestId}}" bindtap="selectOption">以学驭战</view>
+        <view class="dlg__opt {{dialog.selected === 2 ? 'dlg__opt--on' : ''}}" data-index="2" data-request="{{dialog.requestId}}" bindtap="selectOption">兼收并蓄</view>
+        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">依此而行</view>
       </block>
 
       <!-- 文心替换 -->
       <block wx:elif="{{dialog.key === 'replaceTalent'}}">
         <view class="dlg__title">新得文心 · {{dialog.view.incoming.name}}</view>
         <view wx:if="{{dialog.view.incoming.desc}}" class="dlg__scenario">{{dialog.view.incoming.desc}}</view>
-        <view class="dlg__hint">文心已满，选择要替换的一枚（不选则放弃新文心）</view>
+        <view class="dlg__hint">文心已满，选择要替换的一枚</view>
         <view
           class="dlg__opt {{dialog.selected === item.index ? 'dlg__opt--on' : ''}}"
           wx:for="{{dialog.view.owned}}"
           wx:key="index"
           data-index="{{item.index}}"
-          bindtap="selectOption"
+          data-request="{{dialog.requestId}}" bindtap="selectOption"
         >{{item.name}}</view>
-        <view class="dlg__confirm fh-btn fh-btn--primary" bindtap="confirmDialog">定夺</view>
+        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">定夺</view>
+        <view class="fh-btn" data-request="{{dialog.requestId}}" bindtap="cancelChoice">放弃新文心</view>
       </block>
 
       <!-- 战斗台 -->
@@ -161,7 +174,7 @@
         <block wx:elif="{{dialog.step === 'result'}}">
           <view class="dlg__verdict">{{dialog.result.resultText}}</view>
           <view class="dlg__score">我方 {{dialog.result.self}} · 对手 {{dialog.result.opp}}</view>
-          <view class="dlg__confirm fh-btn fh-btn--primary" bindtap="confirmDialog">收卷</view>
+          <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">收卷</view>
         </block>
       </block>
 
@@ -169,22 +182,22 @@
       <block wx:elif="{{dialog.key === 'scenic'}}">
         <view class="dlg__title">{{dialog.view.cellName}}</view>
         <view class="dlg__scenario">于此驻足，可作何选？</view>
-        <view class="dlg__opt" data-action="draw" bindtap="pickScenicAction">
-          <text>访胜抽签 · 耗灵感 {{dialog.view.cost}}</text>
-          <text class="dlg__opt-desc">当前灵感 {{dialog.view.inspiration}}{{dialog.view.enough ? '' : '（不足）'}}</text>
+        <view class="dlg__opt" data-action="draw" data-request="{{dialog.requestId}}" bindtap="pickScenicAction">
+          <text>访胜问心 · 先看至多三枚文心，择一耗 {{dialog.view.cost}} 灵感</text>
+          <text class="dlg__opt-desc">中途离开不扣费。当前灵感 {{dialog.view.inspiration}}{{dialog.view.enough ? '' : '（不足）'}}</text>
         </view>
-        <view wx:if="{{dialog.view.canStartSideQuest}}" class="dlg__opt" data-action="sidequest" bindtap="pickScenicAction">
+        <view wx:if="{{dialog.view.canStartSideQuest}}" class="dlg__opt" data-action="sidequest" data-request="{{dialog.requestId}}" bindtap="pickScenicAction">
           <text>入世另行</text>
           <text class="dlg__opt-desc">踏上一条名胜支线</text>
         </view>
-        <view class="dlg__opt" data-action="talent" bindtap="pickScenicAction">
+        <view wx:if="{{dialog.view.canChooseTalent}}" class="dlg__opt" data-action="talent" data-request="{{dialog.requestId}}" bindtap="pickScenicAction">
           <text>行路凝心</text>
           <text class="dlg__opt-desc">以行旅所得换取文心</text>
         </view>
-        <view wx:if="{{dialog.view.hasJournal}}" class="dlg__opt" data-action="journal" bindtap="pickScenicAction">
+        <view wx:if="{{dialog.view.hasJournal}}" class="dlg__opt" data-action="journal" data-request="{{dialog.requestId}}" bindtap="pickScenicAction">
           <text>翻看手记</text>
         </view>
-        <view class="dlg__opt" data-action="leave" bindtap="pickScenicAction">
+        <view class="dlg__opt" data-action="leave" data-request="{{dialog.requestId}}" bindtap="pickScenicAction">
           <text>览胜片刻，继续前行</text>
         </view>
       </block>
@@ -199,12 +212,13 @@
           wx:for="{{dialog.view.candidates}}"
           wx:key="index"
           data-index="{{item.index}}"
-          bindtap="selectOption"
+          data-request="{{dialog.requestId}}" bindtap="selectOption"
         >
           <text>{{item.name}}</text>
           <text wx:if="{{item.desc}}" class="dlg__opt-desc">{{item.desc}}</text>
         </view>
-        <view class="dlg__confirm fh-btn fh-btn--primary" bindtap="confirmDialog">收入囊中</view>
+        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">收入囊中</view>
+        <view class="fh-btn" data-request="{{dialog.requestId}}" bindtap="cancelChoice">{{dialog.view.cancelText}}</view>
       </block>
 
       <!-- 晋阶：科考阶段推进，为本章择一开卷句 -->
@@ -220,13 +234,13 @@
             wx:for="{{dialog.view.chapter.candidates}}"
             wx:key="id"
             data-id="{{item.id}}"
-            bindtap="pickLine"
+            data-request="{{dialog.requestId}}" bindtap="pickLine"
           >
             <text>{{item.text}}</text>
             <text wx:if="{{item.motif}}" class="dlg__opt-desc">{{item.motif}}</text>
           </view>
         </block>
-        <view class="dlg__confirm fh-btn fh-btn--primary" bindtap="confirmDialog">继续前行</view>
+        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">继续前行</view>
       </block>
 
       <!-- 殿试开场 -->
@@ -242,12 +256,12 @@
             wx:for="{{dialog.view.chapter.candidates}}"
             wx:key="id"
             data-id="{{item.id}}"
-            bindtap="pickLine"
+            data-request="{{dialog.requestId}}" bindtap="pickLine"
           >
             <text>{{item.text}}</text>
           </view>
         </block>
-        <view class="dlg__confirm fh-btn fh-btn--primary" bindtap="confirmDialog">入殿应题</view>
+        <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">入殿应题</view>
       </block>
     </view>
   </view>

@@ -29,6 +29,7 @@ async function runOnce(mods, opts) {
   // 本脚本的 sink 不返回 true，即全部走适配器的自动应答兜底，
   // 因此它验的是「一个界面都没接时」链路是否仍能走完一局。
   const ui = createUiAdapter({
+    autoAnswer: true,
     sink(evt) {
       if (evt.type === 'request') {
         if (evt.key === 'battle') stats.battles++;

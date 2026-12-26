@@ -44,17 +44,19 @@ export function buildConfig() {
  * @param {string} opts.schoolId
  * @param {string} opts.playerName
  * @param {Array}  opts.loadout   开局携带的文心
- * @param {(evt:object)=>void} opts.sink UI 事件出口
+ * @param {(evt:object)=>boolean|void} opts.sink UI 事件出口，返回 true 表示接管选择
+ * @param {boolean} opts.autoAnswer 仅供无界面自检显式启用
  */
 export function startGame(opts = {}) {
   const cfg = buildConfig();
   const events = [];
   const sink = (evt) => {
-    events.push(evt);
-    if (typeof opts.sink === 'function') opts.sink(evt);
+    // 不保留待处理的 Promise、战斗会话或每次通知的完整状态。
+    if (opts.recordEvents === true) events.push({ type: evt.type, key: evt.key });
+    if (typeof opts.sink === 'function') return opts.sink(evt);
   };
 
-  const ui = createUiAdapter({ autoAnswer: true, sink });
+  const ui = createUiAdapter({ autoAnswer: opts.autoAnswer === true, sink });
   const game = new Game(cfg, ui, Math.random);
   const schoolId = opts.schoolId || (listSchools()[0] && listSchools()[0].id);
   game.start(schoolId, {
@@ -119,8 +121,7 @@ export function resumeGame(opts = {}) {
   }
   if (!best || !best.obj) return { ok: false, error: '没有可续玩的存档' };
   if (best.obj.__corrupt) {
-    clearSavedRun();
-    return { ok: false, error: '存档已损坏，已清除' };
+    return { ok: false, error: '存档已损坏，已保留原始数据' };
   }
 
   const cfg = buildConfig();
@@ -130,7 +131,7 @@ export function resumeGame(opts = {}) {
   }
 
   const sink = opts.sink || (() => {});
-  const ui = createUiAdapter({ autoAnswer: true, sink });
+  const ui = createUiAdapter({ autoAnswer: opts.autoAnswer === true, sink });
   const game = new Game(cfg, ui, Math.random);
   game.s = res.state;
   game.onForceSave = () => saveCurrentRun(game);

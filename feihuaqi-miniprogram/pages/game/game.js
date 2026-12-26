@@ -8,7 +8,7 @@
 //
 // 玩家决策走「挂起通道」：适配器发 request 事件并 await，
 // 本页渲染对话框、玩家操作后调用 evt.resolve(value)，引擎才继续。
-// 未实装的对话框返回 false，由适配器回退自动应答，链路不会卡死。
+// 未接管的选择停止本次推进，保留上一个安全存档。
 
 import {
   startGame,
@@ -25,9 +25,11 @@ import storage from '../../utils/storage.js';
 
 const AUTO_MAX_TURNS = 400;
 
-// 已实现真实界面的对话框；其余交给自动应答兜底
+const GENERIC = ['sideQuest','sideQuestAct','sideQuestFinal','hiddenFinal','journal'];
 const HANDLED = [
+  ...GENERIC,
   'quiz',
+  'quizResult',
   'battle',
   'event',
   'sky',
@@ -70,7 +72,8 @@ Page({
     this.battleStyle = '';
     this.battleManner = '';
 
-    const sink = (evt) => this.onEngineEvent(evt);
+    this.disposed = false;
+    const sink = (evt) => !this.disposed && this.onEngineEvent(evt);
     const wantContinue = !!(query && query.mode === 'continue');
 
     if (wantContinue) {
@@ -81,9 +84,10 @@ Page({
         wx.showToast({ title: `已续读第 ${resumed.turn} 回合`, icon: 'none' });
         return;
       }
-      // 续读失败就退回新局，但要让玩家知道发生了什么
+      // 续读失败时保留原档，绝不悄悄新开一局覆盖它。
       wx.showToast({ title: resumed.error || '存档无法读取', icon: 'none' });
-      clearSavedRun();
+      wx.navigateBack();
+      return;
     }
 
     const schoolId = query && query.schoolId ? decodeURIComponent(query.schoolId) : '';
@@ -99,12 +103,10 @@ Page({
       console.warn('[game] 读取名篇装配失败，以空装配开局', err);
     }
 
-    // 开新局前清掉上一局的自动存档，避免「新局进行中却能读到旧局」的错乱
-    clearSavedRun();
-
     try {
       const { game } = startGame({ schoolId, playerName, loadout, sink });
       this.game = game;
+      saveCurrentRun(game);
       this.setData({ vm: project(game), loadoutNames: loadout.map((c) => c.name) });
     } catch (err) {
       console.error('[game] 开局失败', err);
@@ -113,12 +115,20 @@ Page({
   },
 
   onUnload() {
+    this.disposed = true;
+    this.pendingResolve = null;
+    this.raw = null;
+    this.battleOut = null;
+    if (this.game) {
+      this.game.onForceSave = null;
+      this.game.ui.dispose();
+    }
     this.game = null;
   },
 
   /**
    * 事件出口。request 事件必须返回 true/false：
-   * true = 本页接管，引擎等待玩家；false = 交给自动应答。
+   * true = 本页接管，引擎等待玩家；false = 停止并提示重试。
    */
   onEngineEvent(evt) {
     if (evt.type === 'request') return this.onRequest(evt);
@@ -134,8 +144,9 @@ Page({
   },
 
   onRequest(evt) {
-    if (HANDLED.indexOf(evt.key) < 0) return false;
+    if (this.disposed || this.pendingResolve || !HANDLED.includes(evt.key)) return false;
 
+    this.requestsSeen = (this.requestsSeen || 0) + 1;
     this.pendingResolve = evt.resolve;
     this.raw = evt.raw;
     this.battleOut = null;
@@ -144,6 +155,8 @@ Page({
 
     const dialog = {
       key: evt.key,
+      requestId: evt.requestId,
+      generic: GENERIC.includes(evt.key),
       step: evt.key === 'battle' ? BATTLE_STEP.ENCOUNTER : 'main',
       view: evt.view,
       selected: -1,
@@ -159,30 +172,56 @@ Page({
 
   /* ---------------- 对话框通用 ---------------- */
 
-  selectOption(e) {
-    this.setData({ 'dialog.selected': Number(e.currentTarget.dataset.index) || 0 });
+  matchesDialog(e) {
+    const dialog = this.data.dialog;
+    const request = e && e.currentTarget && e.currentTarget.dataset.request;
+    return !!(this.pendingResolve && dialog && !this.disposed &&
+      (request == null || Number(request) === dialog.requestId));
   },
 
-  confirmDialog() {
-    const dialog = this.data.dialog;
-    if (!dialog) return;
-    const key = dialog.key;
+  selectOption(e) {
+    if (!this.matchesDialog(e)) return;
+    const index = Number(e.currentTarget.dataset.index);
+    const {key,view} = this.data.dialog;
+    const list = key === 'bowen' ? ['focus','battle','broad'] : view.options || view.owned || view.candidates;
+    if (!Number.isInteger(index) || !list || !list[index] || list[index].disabled) return;
+    this.setData({ 'dialog.selected': index });
+  },
 
-    if (key === 'quiz') {
-      this.resolveDialog({
-        index: dialog.selected >= 0 ? dialog.selected : 0,
-        timedOut: false,
-      });
-    } else if (key === 'event') {
-      this.resolveDialog(dialog.selected >= 0 ? dialog.selected : 0);
-    } else if (key === 'sky') {
+  cancelChoice(e) {
+    if (!this.matchesDialog(e)) return;
+    const key = this.data.dialog.key;
+    if (key === 'sideQuest') this.resolveDialog('');
+    if (key === 'scenicTalent') this.resolveDialog(-1);
+    if (key === 'replaceTalent') this.resolveDialog(null);
+  },
+
+  confirmDialog(e) {
+    if (!this.matchesDialog(e)) return;
+    const dialog = this.data.dialog;
+    const {key,selected,view} = dialog;
+    const options = (view && view.options) || [];
+    if ((dialog.generic || ['quiz','bowen','scenicTalent','replaceTalent'].includes(key)
+          || (['event','sky'].includes(key) && options.length)) && selected < 0) {
+      wx.showToast({ title: '请先选择一项', icon: 'none' });
+      return;
+    }
+    if (key === 'quizResult') {
       this.resolveDialog(undefined);
+    } else if (dialog.generic || key === 'sky') {
+      const option = options[selected];
+      if (options.length && (!option || option.disabled)) return;
+      this.resolveDialog(option && option.value);
+    } else if (key === 'quiz') {
+      this.resolveDialog({index:selected, timedOut:false});
+    } else if (key === 'event') {
+      this.resolveDialog(selected < 0 ? 0 : selected);
     } else if (key === 'bowen') {
-      this.resolveDialog(dialog.selected === 0 ? 'focus' : dialog.selected === 1 ? 'battle' : 'broad');
+      this.resolveDialog(['focus','battle','broad'][selected]);
     } else if (key === 'replaceTalent') {
       this.resolveDialog(dialog.selected >= 0 ? dialog.selected : null);
     } else if (key === 'battle') {
-      this.resolveDialog(this.battleOut);
+      if (dialog.step === BATTLE_STEP.RESULT && this.battleOut) this.resolveDialog(this.battleOut);
     } else if (key === 'scenicTalent') {
       // -1 表示放弃收取
       this.resolveDialog(dialog.selected >= 0 ? dialog.selected : -1);
@@ -196,6 +235,7 @@ Page({
 
   // 章节开卷句：点选候选
   pickLine(e) {
+    if (!this.matchesDialog(e)) return;
     this.setData({ 'dialog.pickedLine': String(e.currentTarget.dataset.id || '') });
   },
 
@@ -204,13 +244,17 @@ Page({
    * 点哪个就直接兑现，不必再确认——这一步本身就是一次选择。
    */
   pickScenicAction(e) {
+    if (!this.matchesDialog(e) || this.data.dialog.key !== 'scenic') return;
     const action = e.currentTarget.dataset.action;
+    const view = this.data.dialog.view;
+    if (action === 'draw' && !view.enough) return;
     if (action === 'leave') return this.resolveDialog(false);
     this.resolveDialog(action);
   },
 
   resolveDialog(value) {
     const fn = this.pendingResolve;
+    if (!fn || this.disposed) return;
     this.pendingResolve = null;
     this.raw = null;
     this.battleOut = null;
@@ -308,30 +352,48 @@ Page({
   /* ---------------- 回合推进 ---------------- */
 
   nextTurn() {
-    if (this.data.busy || !this.game || this.data.dialog) return Promise.resolve();
+    if (this.data.failed || this.data.busy || !this.game || this.data.dialog) return Promise.resolve();
     if (this.game.s && this.game.s.over) return Promise.resolve();
     this.setData({ busy: true });
-    return playTurn(this.game)
-      .catch((err) => console.error('[game] playTurn 失败', err))
-      .then(() => this.flush());
+    return playTurn(this.game).then(() => this.flush(), err => this.turnFailed(err));
   },
 
-  // 自动推演：遇到对话框时由适配器自动应答兜底，用于快速验证链路
-  async autoRun() {
-    if (this.data.running || !this.game) return;
-    this.setData({ running: true, busy: true });
+  turnFailed(err) {
+    if (this.disposed) return;
+    console.error('[game] 推进失败', err);
+    // 中途状态可能已有部分修改。重试从上一个安全存档恢复，不把半个回合写回去。
+    this.setData({ busy:false, running:false, dialog:null, failed:true });
+  },
 
-    let turns = 0;
-    while (this.game && this.game.s && !this.game.s.over && turns < AUTO_MAX_TURNS) {
-      await playTurn(this.game).catch((err) => console.error('[game] playTurn 失败', err));
-      turns++;
-      if (turns % 5 === 0) {
-        this.setData({ vm: project(this.game) });
+  retryTurn() {
+    if (!this.data.failed || this.disposed) return;
+    const resumed = resumeGame({ sink: evt => !this.disposed && this.onEngineEvent(evt) });
+    if (!resumed.ok) {
+      wx.showToast({title:resumed.error || '请返回菜单重试', icon:'none'});
+      return;
+    }
+    this.game.ui.dispose();
+    this.game = resumed.game;
+    this.setData({failed:false, vm:project(this.game)});
+  },
+
+  // 自动行棋只跳过没有选择的回合。遇到任何决策均由玩家接管。
+  async autoRun() {
+    if (this.data.running || this.data.busy || this.data.dialog || !this.game || this.data.failed) return;
+    this.setData({ running:true, busy:true });
+    try {
+      for (let turns = 0; this.game && !this.game.s.over && turns < AUTO_MAX_TURNS; turns++) {
+        const decisions = this.requestsSeen || 0;
+        await playTurn(this.game);
+        if (!this.game) return;
+        if (!this.game.s.over) saveCurrentRun(this.game);
+        if ((this.requestsSeen || 0) !== decisions) break;
         await sleep(0);
       }
-    }
-    this.flush();
-    this.setData({ running: false });
+      if (!this.game) return;
+      this.flush();
+      this.setData({ running:false });
+    } catch (err) { this.turnFailed(err); }
   },
 
   flush() {

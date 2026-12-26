@@ -35,6 +35,7 @@ runtime.clearSavedRun();
 console.log('初始是否有存档：', runtime.hasSavedRun());
 
 const { game } = runtime.startGame({
+    autoAnswer: true,
   schoolId,
   playerName: '存档试笔',
   loadout: [],
@@ -73,7 +74,7 @@ if (!runtime.hasSavedRun()) {
 }
 
 /* ---------- 3. 读回来 ---------- */
-const resumed = runtime.resumeGame({ sink: () => {} });
+const resumed = runtime.resumeGame({ autoAnswer:true, sink: () => {} });
 if (!resumed.ok) {
   console.error('读档失败：', resumed.error);
   process.exit(1);

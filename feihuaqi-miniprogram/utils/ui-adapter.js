@@ -6,7 +6,7 @@
 //  1. 通知类（飘字、提示、状态同步）：转成事件交给 sink，由页面自行决定要不要渲染。
 //  2. 决策类（答题、战斗、抉择）：必须拿到返回值引擎才能继续。
 //     适配器发一个 request 事件并挂起 Promise；页面渲染界面、玩家操作后调用 evt.resolve(value)，
-//     引擎的 await 才得以继续。若页面返回 false（该界面还没实装），则回退自动应答，流程不会卡死。
+//     引擎的 await 才得以继续。只有离线模拟器能显式启用自动应答。
 //
 // 这份适配器同时被小程序页面和 Node 自检复用，因此不能引用 wx。
 
@@ -33,15 +33,21 @@ function projectQuiz(q, opt) {
     category: (q && q.category) || '',
     stem: (q && q.stem) || '',
     scenario: (q && q.scenario) || '',
-    options: options.map((text, i) => ({
-      index: i,
-      text: typeof text === 'string' ? text : String(text),
+    options: options.map((item, index) => ({
+      index,
+      text: typeof item === 'string' ? item : String((item && item.text) || ''),
     })),
     seconds: (opt && opt.seconds) || 0,
-    // 超时与答对与否由引擎判定，界面只负责回传玩家选了哪一项
-    answer: Number.isInteger(q && q.answer) ? q.answer : 0,
-    analysis: (q && q.analysis) || '',
   };
+}
+
+function effectBrief(effect) {
+  if (!effect) return '';
+  const delta = (name,n) => name + (n > 0 ? ' +' : ' ') + n;
+  const parts = Object.entries(effect.attrs || {}).map(([key,n]) => delta(ATTR_NAMES[key] || key,n));
+  if (effect.inspiration) parts.push(delta('灵感',effect.inspiration));
+  if (effect.inspirationMax) parts.push(delta('灵感上限',effect.inspirationMax));
+  return parts.join('　');
 }
 
 function projectEvent(ev) {
@@ -50,10 +56,10 @@ function projectEvent(ev) {
     id: ev.id || '',
     name: ev.name || ev.title || '奇遇',
     text: ev.text || ev.desc || '',
-    options: (ev.options || []).map((o, i) => ({
+    options: (ev.choices || ev.options || []).map((o, i) => ({
       index: i,
       text: o.text || o.label || '',
-      desc: o.desc || '',
+      desc: o.desc || effectBrief(o.effect),
     })),
   };
 }
@@ -63,7 +69,9 @@ function projectSky(card) {
   return {
     name: card.name || '天象',
     desc: card.desc || card.text || '',
-    effect: card.effect || null,
+    options: (card.choices || []).map((o,index) => ({
+      index, value: o.id, text: o.name, desc: o.desc || ''
+    })),
   };
 }
 
@@ -103,12 +111,12 @@ function projectBattle(session) {
 
 function projectTalentChoice(talent, list) {
   return {
-    incoming: talent ? { id: talent.id, name: talent.name, desc: talent.desc || '' } : null,
+    incoming: talent ? { id: talent.id, name: talent.name, desc: talent.text || talent.desc || '' } : null,
     owned: (list || []).map((t, i) => ({
       index: i,
       id: t.id,
       name: t.name,
-      desc: t.desc || '',
+      desc: t.text || t.desc || '',
     })),
   };
 }
@@ -164,8 +172,10 @@ function projectScenic(cell, cost, curInsp, meta) {
     inspiration: cur,
     enough: cur >= need,
     canStartSideQuest: !!(meta && meta.canStartSideQuest),
-    hasJournal: !!journal,
-    sideQuestStage: (journal && journal.stage) || '',
+    hasJournal: !!(journal && journal.route),
+    canChooseTalent: !!(journal && journal.state && journal.state.talentOfferGenerated &&
+      !journal.state.talentClaimedId && !journal.state.talentOfferExpired),
+    sideQuestStage: (journal && journal.state && journal.state.stage) || '',
   };
 }
 
@@ -173,13 +183,13 @@ function projectScenicTalent(candidates, meta) {
   return {
     title: (meta && meta.title) || '三心择一',
     intro: (meta && meta.intro) || '',
-    costText: (meta && meta.costText) || '',
+    costText: (meta && meta.costText) || (meta && meta.cost != null ? '确认消耗 ' + meta.cost + ' 灵感，中途离开不扣费。' : ''),
     cancelText: (meta && meta.cancelText) || '暂不收取',
     candidates: (candidates || []).map((t, i) => ({
       index: i,
       id: t.id,
       name: t.name,
-      desc: t.desc || '',
+      desc: t.text || t.desc || '',
     })),
   };
 }
@@ -199,7 +209,8 @@ function projectPalaceIntro(themes, names, inkSummary, questions, echoes, sideQu
 /**
  * @param {object} options
  * @param {(evt:object)=>boolean|void} options.sink 事件出口。
- *        收到 request 事件时返回 true 表示页面接管；返回 false/undefined 则自动应答。
+ *        收到 request 事件时返回 true 表示页面接管。
+ * @param {boolean} options.autoAnswer 仅用于无界面模拟，正式局禁用。
  */
 export function createUiAdapter(options = {}) {
   const sink = typeof options.sink === 'function' ? options.sink : () => {};
@@ -209,39 +220,59 @@ export function createUiAdapter(options = {}) {
    * 发起一次「玩家决策」。
    * view 是可序列化的数据（进 setData），raw 是引擎原始对象（挂页面实例，绝不进 data）。
    */
+  let pending = null;
+  let closed = false;
+  let sequence = 0;
+  function failure(code, key) {
+    return Object.assign(new Error('未完成玩家选择 ' + key), { code, key });
+  }
   function request(key, view, raw, fallback) {
-    return new Promise((resolve) => {
-      let taken = false;
+    if (closed) return Promise.reject(failure('DECISION_CANCELLED', key));
+    if (pending) return Promise.reject(failure('DECISION_BUSY', key));
+    return new Promise((resolve, reject) => {
+      const id = ++sequence;
+      const settle = (done, value) => {
+        if (!pending || pending.id !== id) return;
+        pending = null;
+        done(value);
+      };
+      const finish = value => settle(resolve, value);
+      const fail = error => settle(reject, error);
+      pending = { id, cancel: () => fail(failure('DECISION_CANCELLED', key)) };
       try {
-        taken = sink({ type: 'request', key, view, raw, resolve }) === true;
+        const taken = sink({ type:'request', key, view, raw, requestId:id, resolve:finish }) === true;
+        if (taken || !pending || pending.id !== id) return;
+        if (options.autoAnswer !== true) return fail(failure('DECISION_UNHANDLED', key));
+        finish(typeof fallback === 'function' ? fallback() : fallback);
       } catch (err) {
-        console.error('[ui-adapter] sink 处理 request 失败', key, err);
-      }
-      if (!taken) {
-        // 该界面尚未实装：回退自动应答，保证链路不断
-        resolve(typeof fallback === 'function' ? fallback() : fallback);
+        fail(err);
       }
     });
   }
 
-  /* ---------------- 自动应答（兜底） ---------------- */
+  /* ---------------- 仅供模拟器使用 ---------------- */
   const auto = {
     quiz: (q) => ({ index: Number.isInteger(q && q.answer) ? q.answer : 0, timedOut: false }),
     replaceTalent: (list) =>
       Array.isArray(list) && list.length >= DEFAULT_PASSIVE_MAX ? list.length - 1 : null,
     bowen: () => 'broad',
     scenic: () => false,
-    scenicTalent: (candidates) => (Array.isArray(candidates) ? candidates[0] : null),
-    sideQuest: (routes) => (Array.isArray(routes) ? routes[0] : null),
+    scenicTalent: candidates => candidates && candidates.length ? 0 : -1,
+    sideQuest: routes => routes && routes.length ? routes[0].id : '',
     sideQuestFinal: () => null,
     stageChange: () => '',
     plannedMove: () => null,
     palaceIntro: () => null,
     hiddenFinal: () => false,
-    event: (ev) => (ev && Array.isArray(ev.options) && ev.options.length ? 0 : null),
+    event: () => 0,
   };
 
   return {
+    dispose() {
+      closed = true;
+      if (pending) pending.cancel();
+    },
+
     /* ---------- 通知类 ---------- */
     floatAttrs: (out, _anchor, reason) => emit('attrs', { values: out, reason }),
     floatInspiration: (real, reason) => emit('inspiration', { value: real, reason }),
@@ -257,11 +288,28 @@ export function createUiAdapter(options = {}) {
     syncStageRing: (s) => emit('stageRing', { state: s }),
     skyExpired: (card) => emit('skyExpired', { card }),
     showZeitgeist: (z) => emit('zeitgeist', { z }),
-    showQuizResult: (q, ans, ok) => emit('quizResult', { ok, ans }),
+    showQuizResult: (q, ans, ok) => {
+      const pick = q.options && q.options[ans.index];
+      const choice = q.type === 'choice';
+      const feedback = choice && pick && pick.resultText;
+      return request('quizResult', {
+        title: ans.timedOut ? '已超时' : choice ? '落笔有得' : ok ? '答对了' : '再读一遍',
+        text: feedback || q.analysis || (ok ? '已完成考课' : '未能答对'),
+      }, null, undefined);
+    },
     showTalentGain: (t, meta) => emit('talentGain', { talent: t, meta }),
-    showSideQuestAct: (route, act, meta) => emit('sideQuestAct', { route, act, meta }),
+    showSideQuestAct: (route, act, meta) => request('sideQuestAct', {
+      title: act.title, text: act.text,
+      options: (act.options || []).map((o,index) => ({
+        index, text:o.label, value:index, desc:meta && meta.suppressReward ? '' : effectBrief(o.effect)
+      })),
+    }, act, 0),
     showSideQuestComplete: (route, state) => emit('sideQuestComplete', { route, state }),
-    showSideQuestJournal: (journal) => emit('sideQuestJournal', { journal }),
+    showSideQuestJournal: journal => request('journal', {
+      title: journal.route.name,
+      text: journal.route.intro || '',
+      options: [{ index:0, value:0, text:'继续前行' }],
+    }, null, 0),
 
     /* ---------- 决策类 ---------- */
     async showQuiz(q, opt) {
@@ -303,11 +351,21 @@ export function createUiAdapter(options = {}) {
     },
 
     async chooseSideQuest(routes) {
-      return request('sideQuest', null, routes, () => auto.sideQuest(routes));
+      return request('sideQuest', {
+        title:'入世另行', text:'选定后本局将沿这条支线继续。',
+        options: routes.map((route,index) => ({index, text:route.name, value:route.id, desc:route.intro})),
+        cancelText:'暂不承诺'
+      }, routes, () => auto.sideQuest(routes));
     },
 
     async askSideQuestFinal(meta) {
-      return request('sideQuestFinal', null, meta, auto.sideQuestFinal);
+      return request('sideQuestFinal', {
+        title: meta.route.name + ' · 终问',
+        options: [
+          {index:0, text:'携道赴问', value:'carry', desc:'消耗 ' + meta.cost + ' 灵感', disabled:!meta.canCarry},
+          {index:1, text:'放下此道', value:'release', desc:'恢复灵感'},
+        ],
+      }, meta, 'release');
     },
 
     // 返回所选「开卷句」id；返回空值则用该章的默认句
@@ -315,9 +373,6 @@ export function createUiAdapter(options = {}) {
       return request('stageChange', projectStageChange(gate, state), gate, auto.stageChange);
     },
 
-    async showPlannedMovePrompt(gameRef) {
-      return request('plannedMove', null, gameRef, auto.plannedMove);
-    },
 
     // 殿试开场：返回所选章末句 id（same 契约）
     async showPalaceIntro(themes, names, inkSummary, questions, echoes, sideQuestFinal, draft) {
@@ -330,7 +385,10 @@ export function createUiAdapter(options = {}) {
     },
 
     async askHiddenFinal(meta) {
-      return request('hiddenFinal', meta, null, auto.hiddenFinal);
+      return request('hiddenFinal', {
+        title:'桃源终局',text:'已通过殿试，是否继续挑战隐藏终局？',
+        options:[{index:0, text:'再赴一战', value:true},{index:1, text:'就此成卷', value:false}],
+      }, null, auto.hiddenFinal);
     },
 
     showPrologue: () => emit('prologue', {}),

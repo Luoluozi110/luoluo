@@ -29,6 +29,7 @@ const sink = (evt) => {
 };
 
 const { game } = runtime.startGame({
+    autoAnswer: true,
   schoolId: schools[0].id,
   playerName: '小程序试笔',
   sink,
