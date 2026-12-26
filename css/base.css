@@ -1,16 +1,20 @@
 /* base.css —— 设计令牌、字体、通用控件（全案第 6 章美术规范） */
 
-/* 自托管思源宋体（Noto Serif SC）：subset 到 GBK 全字符集 + 游戏文本（约 2.2 万字，
-   覆盖玩家任意起名），压为 woff2 置于 fonts/noto-serif-sc/。断网可用、woff2 已压缩。
-   只保留 400 一档：移动端省去 700 字重的 4.4MB 下载，粗体由 font-synthesis:weight
-   （见 :root 下方 html,body 声明）从 400 合成，视觉几乎无差。字体网络加载异常或子集未含
-   某个罕见字时，下面的跨平台回退链会立即接管该字符，不能让文字显示为空白。 */
+/* 开局只取常用字。没有收录的汉字由完整字库补齐，缺字和离线时沿用系统字体。 */
+@font-face {
+  font-family: "Wenxin Opening SC";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/WenxinOpening-400.woff2?v=20261227book1") format("woff2");
+}
 @font-face {
   /* 使用游戏专属族名，避开设备本机同名字体和旧缓存的错误匹配。 */
   font-family: "Wenxin Serif SC";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
+  unicode-range: U+2E80-2FFF, U+3100-312F, U+31C0-31EF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+20000-323AF;
   src: url("../fonts/noto-serif-sc/NotoSerifSC-400.woff2?v=20260831firstrun1") format("woff2");
 }
 
@@ -92,8 +96,8 @@
 
 /* 仅在浏览器确认字体完整加载后切换；失败时永久保留稳定的系统字体。 */
 html.font-web-ready {
-  --font-song: "Wenxin Serif SC", var(--font-system-cjk);
-  --font-kai: "Kaiti SC", "STKaiti", KaiTi, "楷体", "Wenxin Serif SC", var(--font-system-cjk);
+  --font-song: "Wenxin Opening SC", "Wenxin Serif SC", var(--font-system-cjk);
+  --font-kai: "Kaiti SC", "STKaiti", KaiTi, "楷体", "Wenxin Opening SC", "Wenxin Serif SC", var(--font-system-cjk);
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
