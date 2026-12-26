@@ -1,0 +1,70 @@
+{
+  "engineCommit": "9d781fbe81c9564856f74ab4124e61e520329770",
+  "seeds": 1000,
+  "attr": 22,
+  "groups": [
+    {
+      "id": "reply",
+      "members": [
+        "T028"
+      ],
+      "initial": 0
+    },
+    {
+      "id": "poet",
+      "members": [
+        "T099",
+        "T012"
+      ],
+      "initial": 12
+    },
+    {
+      "id": "stack",
+      "members": [
+        "T028",
+        "T099",
+        "T033",
+        "T012",
+        "T034"
+      ],
+      "initial": 0
+    },
+    {
+      "id": "cap",
+      "members": [
+        "T028",
+        "T099",
+        "T033",
+        "T012",
+        "T034"
+      ],
+      "initial": 35
+    }
+  ],
+  "results": [
+    {"variant":"original","group":"reply","policy":"hold","entry":7,"fee":2,"extra":0,"wins":0,"score":639456,"opp":964425,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"original","group":"reply","policy":"low","entry":7,"fee":2,"extra":0,"wins":0,"score":639456,"opp":964425,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"original","group":"poet","policy":"hold","entry":16,"fee":2,"extra":0,"wins":64,"score":824165,"opp":964425,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"original","group":"poet","policy":"low","entry":16,"fee":2,"extra":330,"wins":123,"score":870128,"opp":957190,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"original","group":"stack","policy":"hold","entry":25,"fee":2,"extra":0,"wins":280,"score":936141,"opp":964425,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"original","group":"stack","policy":"low","entry":25,"fee":2,"extra":330,"wins":458,"score":986860,"opp":957190,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"original","group":"cap","policy":"hold","entry":54,"fee":2,"extra":0,"wins":280,"score":936141,"opp":964425,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"original","group":"cap","policy":"low","entry":54,"fee":2,"extra":330,"wins":458,"score":986860,"opp":957190,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"palace","group":"reply","policy":"hold","entry":13,"fee":2,"extra":0,"wins":0,"score":639456,"opp":964425,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"palace","group":"reply","policy":"low","entry":13,"fee":2,"extra":330,"wins":0,"score":677748,"opp":957190,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"palace","group":"poet","policy":"hold","entry":16,"fee":2,"extra":0,"wins":64,"score":824165,"opp":964425,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"palace","group":"poet","policy":"low","entry":16,"fee":2,"extra":330,"wins":123,"score":870128,"opp":957190,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"palace","group":"stack","policy":"hold","entry":43,"fee":2,"extra":0,"wins":280,"score":936141,"opp":964425,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"palace","group":"stack","policy":"low","entry":43,"fee":2,"extra":330,"wins":458,"score":986860,"opp":957190,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"palace","group":"cap","policy":"hold","entry":54,"fee":2,"extra":0,"wins":280,"score":936141,"opp":964425,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"palace","group":"cap","policy":"low","entry":54,"fee":2,"extra":330,"wins":458,"score":986860,"opp":957190,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"poetry","group":"reply","policy":"hold","entry":7,"fee":2,"extra":0,"wins":0,"score":639456,"opp":964425,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"poetry","group":"reply","policy":"low","entry":7,"fee":2,"extra":0,"wins":0,"score":639456,"opp":964425,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"poetry","group":"poet","policy":"hold","entry":16,"fee":2,"extra":0,"wins":110,"score":857889,"opp":964425,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"poetry","group":"poet","policy":"low","entry":16,"fee":2,"extra":330,"wins":203,"score":905277,"opp":957190,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"poetry","group":"stack","policy":"hold","entry":25,"fee":2,"extra":0,"wins":375,"score":969853,"opp":964425,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"poetry","group":"stack","policy":"low","entry":25,"fee":2,"extra":330,"wins":564,"score":1021948,"opp":957190,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"poetry","group":"cap","policy":"hold","entry":54,"fee":2,"extra":0,"wins":375,"score":969853,"opp":964425,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}},
+    {"variant":"poetry","group":"cap","policy":"low","entry":54,"fee":2,"extra":330,"wins":564,"score":1021948,"opp":957190,"foes":{"li_xue_shi":329,"wang_shilang":324,"zhao_da_ru":319,"kang_er_yu":28}}
+  ]
+}
