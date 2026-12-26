@@ -1,0 +1,40 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {JSDOM} from './dom-fixture.mjs';
+import {repoRoot,gameRules} from './rules-fixture.mjs';
+import {applyProjectOverride} from '../js/engine/config.js';
+import {Game} from '../js/engine/game.js';
+
+test('编辑器打开、编辑、导出、下一局读取同一个分支编号与正文',async t=>{
+  const editor=new URL('feihua-editors/',repoRoot);
+  const file=p=>readFileSync(new URL(p,editor),'utf8');
+  const doc=file('index.html').replace(/<script src="([^"]+)"><\/script>/g,(_,src)=>
+    '<script>\n'+file(src.split('?')[0])+'\n</script>');
+  const dom=new JSDOM(doc,{url:'http://127.0.0.1/feihua-editors/',runScripts:'dangerously',pretendToBeVisual:true});
+  const w=dom.window;
+  t.after(()=>w.close());
+  await new Promise(resolve=>w.addEventListener('DOMContentLoaded',resolve,{once:true}));
+  const input=(el,v)=>{el.value=v;el.dispatchEvent(new w.Event('input',{bubbles:true}));};
+  const project=JSON.parse(file('../feihua-content.json'));
+  w.Common.applyCloudProject(project);
+  w.ADV.openEditor(w.ADV.get().findIndex(e=>e.id==='E006'));
+  const ids=[...w.document.querySelectorAll('#evChoices .ev-choice-id')];
+  assert.deepEqual(ids.map(el=>el.value),['return_pen','keep_pen']);
+  input(ids[1],'return_pen');
+  w.document.getElementById('evSave').click();
+  assert.match(w.document.getElementById('evMsg').textContent,/重复/);
+  input(ids[1],'keep_pen');
+  input(w.document.querySelector('.ev-choice-text'),'松手，把笔交回去');
+  w.document.getElementById('evSave').click();
+  w.COPY.renderList();
+  input(w.document.querySelector('[data-path="narrative.echoChains.0.branches.0.text"]'),'那只笔架仍是空的。');
+  const exported=JSON.parse(JSON.stringify(w.Common.buildProject()));
+  const cfg=applyProjectOverride(gameRules(),exported,{requireType:true});
+  const game=new Game(cfg,{onState(){},toast(){},floatAttrs(){},floatInspiration(){}});
+  game.start('bowen',{tutorial:true});
+  const ev=cfg.events.find(e=>e.id==='E006');
+  assert.equal(ev.choices[0].text,'松手，把笔交回去');
+  await game.applyEventChoice(ev,0);
+  assert.equal(game.consumeNarrativeEchoes()[0].text,'那只笔架仍是空的。');
+});

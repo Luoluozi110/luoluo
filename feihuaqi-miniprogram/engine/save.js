@@ -529,6 +529,7 @@ export function deserializeRun(rawObj, cfg) {
     const src = item && typeof item === 'object' ? item : {};
     return {
       eventId: typeof src.eventId === 'string' ? src.eventId.slice(0, 40) : '',
+      choiceId: typeof src.choiceId === 'string' ? src.choiceId.slice(0,48) : '',
       eventName: typeof src.eventName === 'string' ? src.eventName.slice(0, 40) : '',
       choiceText: typeof src.choiceText === 'string' ? src.choiceText.slice(0, 120) : '',
       resultText: typeof src.resultText === 'string' ? src.resultText.slice(0, 180) : '',

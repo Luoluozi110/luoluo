@@ -318,6 +318,10 @@ export function buildEndScroll(poetryState, config, context = {}) {
     lines,
     endingLine: cleanText(ending.line) || FALLBACK_ENDINGS.default.line,
     note: cleanText(note, 220),
+    imprints: (context.imprints || []).slice(-6).map(item => ({
+      eventId:cleanId(item.eventId), choiceId:cleanId(item.choiceId), turn:Math.max(0,Number(item.turn)||0),
+      name:cleanText(item.eventName,40), prop:cleanId(item.prop), mark:cleanText(item.mark,8), note:cleanText(item.note,96)
+    })),
     seal: cleanText(ending.seal, 16) || FALLBACK_ENDINGS.default.seal,
     sourceRefs: lines.map(line => line.id).concat(poetryState.moments.map(item => item.refId).filter(Boolean).slice(-3))
   };

@@ -234,8 +234,16 @@ const INK_TAGS = new Set(INK_AXES.flat());
           if (!text(e.resultText)) add(`events[${i}].resultText`, '直接事件必须包含结算回声');
         }
         if (e.kind === 'choice') {
+          const choiceIds = new Set();
           if (!Array.isArray(e.choices) || e.choices.length < 2) add(`events[${i}].choices`, '选择事件至少需要两个选项');
           else e.choices.forEach((choice, j) => {
+            if (choice && choice.choiceId != null) {
+              const id = choice.choiceId;
+              if (typeof id !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/.test(id) || choiceIds.has(id)) {
+                add('events['+i+'].choices['+j+'].choiceId','选项编号应唯一，由字母开头，最多 48 个英文字母、数字、下划线或连字符');
+              }
+              choiceIds.add(id);
+            }
             if (!isObj(choice) || !text(choice.resultText)) add(`events[${i}].choices[${j}].resultText`, '选择事件的每个选项都必须包含回声');
           });
         }
@@ -411,6 +419,27 @@ const INK_TAGS = new Set(INK_AXES.flat());
     }
 
     if ('narrative' in cfg) {
+      const chains = cfg.narrative && cfg.narrative.echoChains;
+      if (chains != null) {
+        uniqueIds(chains,'narrative.echoChains');
+        if (Array.isArray(chains)) chains.forEach((chain,i)=>{
+          const path = 'narrative.echoChains['+i+']';
+          if (!chain || !text(chain.eventId) || !text(chain.text)) add(path,'回声必须有事件编号和无分支时使用的正文');
+          if (chain?.branches == null) return;
+          if (!Array.isArray(chain.branches)) { add(path+'.branches','回声分支必须为数组'); return; }
+          const ids = new Set();
+          chain.branches.forEach((branch,j)=>{
+            const id = branch?.choiceId;
+            if (typeof id !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/.test(id) || ids.has(id)) {
+              add(path+'.branches['+j+'].choiceId','分支编号重复或无效');
+            }
+            ids.add(id);
+            if (!text(branch?.text) || !text(branch?.mark) || !text(branch?.note)) {
+              add(path+'.branches['+j+']','回声分支必须包含正文、印记和卷末小记');
+            }
+          });
+        });
+      }
       const hidden = cfg.narrative && cfg.narrative.hiddenFinal;
       if (!isObj(hidden)) add('narrative.hiddenFinal', '必须提供隐藏终圈邀请、胜利与失败文案');
       else for (const key of ['invite', 'victory', 'defeat']) {

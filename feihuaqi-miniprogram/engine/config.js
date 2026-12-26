@@ -162,6 +162,26 @@ export function applyProjectOverride(baseCfg, project, options = {}) {
   if (project.narrative && !project.narrative.endScroll && source.narrative && source.narrative.endScroll) {
     next.narrative = { ...next.narrative, endScroll: source.narrative.endScroll };
   }
+  // v26 官方工程的两条回声没有选项编号。仅在整组原始选项完全一致时沿用
+  // 随版本发布的定义；自定义选项与旧存档一律不猜分支。
+  if (project._version === 26 && Array.isArray(project.events)) {
+    const restored = new Set();
+    next.events = next.events.map(event => {
+      const bundled = source.events?.find(e => e.id === event.id);
+      if (!bundled?.choices?.some(c => c.choiceId) || event.choices?.some(c => c.choiceId)) return event;
+      const previous = bundled.choices.map(({choiceId,...rest}) => rest);
+      if (JSON.stringify(previous) !== JSON.stringify(event.choices)) return event;
+      restored.add(event.id);
+      return {...event,choices:bundled.choices};
+    });
+    if (Array.isArray(next.narrative?.echoChains)) {
+      next.narrative = {...next.narrative, echoChains:next.narrative.echoChains.map(chain => {
+        if (!chain || chain.branches || !restored.has(chain.eventId)) return chain;
+        const bundled = source.narrative?.echoChains?.find(c => c.id === chain.id && c.eventId === chain.eventId);
+        return bundled?.branches ? {...chain,text:bundled.text,branches:bundled.branches} : chain;
+      })};
+    }
+  }
   CONTRACT.assertConfig(next);
   const revision = Number.isSafeInteger(project._version) ? 'v' + project._version : 'patch';
   next.contentRevision = (source.contentRevision || BUNDLED_REVISION) + '/' + revision;

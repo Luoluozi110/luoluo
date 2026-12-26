@@ -3,7 +3,7 @@
  * 数据结构与游戏 config/events.json 完全兼容：
  *   direct:    {id,name,rarity,kind,text, effect:{attrs,inspiration,talent,item}}
  *   challenge: {id,name,rarity,kind,text, challenge:{battles, winAll:{...effect}}}
- *   choice:    {id,name,rarity,kind,text, choices:[{text, effect:{...}}, ...]}
+ *   choice:    {id,name,rarity,kind,text, choices:[{choiceId?, text, effect:{...}}, ...]}
  * 依赖 common.js（Common.*）。效果编辑器（effect）三种形态共用，保证一致性。
  * ========================================================================= */
 (function (global) {
@@ -34,7 +34,7 @@
 
   /* ---------------- 效果对象 <-> 表单形态 ---------------- */
   function emptyEffect() { return { attrs: [], inspiration: 0, inspirationMax: 0, talent: "", item: "" }; }
-  function emptyChoice() { return { text: "", resultText: "", effect: emptyEffect() }; }
+  function emptyChoice() { return { choiceId: "", text: "", resultText: "", effect: emptyEffect() }; }
 
   // 规范效果（属性对象 -> 仅保留非零项；空则不写 attrs）
   function cleanEffect(eff) {
@@ -121,7 +121,9 @@
         current.resultText = String(official.resultText).trim(); changed++;
       } else if (current.kind === "choice") {
         (current.choices || []).forEach((choice, i) => {
-          const sourceChoice = (official.choices || [])[i];
+          const sourceChoice = choice.choiceId
+            ? (official.choices || []).find(c => c.choiceId === choice.choiceId)
+            : (official.choices || [])[i];
           if (!choice.resultText && sourceChoice && sourceChoice.resultText) {
             choice.resultText = String(sourceChoice.resultText).trim(); changed++;
           }
@@ -161,6 +163,7 @@
         failText: String(challenge.failText || "").trim()
       };
     } else out.choices = (ev.choices || []).map(c => ({
+      ...(c.choiceId ? {choiceId:String(c.choiceId).trim()} : {}),
       text: String(c.text || "").trim(),
       resultText: String(c.resultText || "").trim(),
       effect: formEffectToCanonical(c.effect)
@@ -197,8 +200,15 @@
         errors.push("直接生效奇遇需设置至少一项效果");
       else validateEffect(e.effect, w + "·效果 ", errors);
     } else if (e.kind === "choice") {
+      const choiceIds = new Set();
       if (!e.choices || e.choices.length < 2) errors.push("抉择奇遇至少需要 2 个选项");
       else e.choices.forEach((c, i) => {
+        if (c.choiceId) {
+          if (!/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/.test(c.choiceId) || choiceIds.has(c.choiceId)) {
+            errors.push("选项 " + (i + 1) + " 编号重复或无效，请使用字母开头的英文编号");
+          }
+          choiceIds.add(c.choiceId);
+        }
         if (!c.text) errors.push("选项 " + (i + 1) + " 文案不能为空");
         if (!c.resultText) errors.push("选项 " + (i + 1) + " 必须填写结算回声");
         validateEffect(c.effect, w + "·选项" + (i + 1) + " ", errors);
@@ -362,7 +372,7 @@
           winText: src.challenge.winText || "",
           failText: src.challenge.failText || ""
         } : { battles: 1, winAll: emptyEffect(), winText: "", failText: "" },
-        choices: (src.choices || []).map(c => ({ text: c.text, resultText: c.resultText || "", effect: effToForm(c.effect) }))
+        choices: (src.choices || []).map(c => ({ choiceId:c.choiceId || "", text: c.text, resultText: c.resultText || "", effect: effToForm(c.effect) }))
       };
     } else {
       state.form = { id: "", name: "", rarity: "common", kind: "direct", text: "", draft: false,
@@ -406,6 +416,8 @@
       <div class="choice-block" data-ci="${i}">
         <div class="choice-head"><span class="ord">抉择 ${i + 1}</span>
           <button class="opt-del ev-choice-del" data-ci="${i}">× 删除选项</button></div>
+        <div class="field" style="margin:4px 0"><label>回声编号（可选，发布后请保持不变）</label>
+          <input class="ev-choice-id" data-ci="${i}" maxlength="48" value="${C.esc(c.choiceId || "")}" placeholder="如 return_pen"></div>
         <div class="field" style="margin:4px 0"><label>选项文案</label>
           <textarea class="ev-choice-text" data-ci="${i}" placeholder="玩家的选择描述…">${C.esc(c.text)}</textarea></div>
         <div class="field" style="margin:4px 0"><label>结算回声</label>
@@ -429,6 +441,7 @@
       failText: String(form.challenge.failText || "").trim()
     };
     else out.choices = form.choices.map(c => ({
+      ...(c.choiceId?.trim() ? {choiceId:c.choiceId.trim()} : {}),
       text: c.text.trim(), resultText: String(c.resultText || "").trim(), effect: formEffectToCanonical(c.effect)
     }));
     return out;
@@ -659,6 +672,7 @@
     else if (t.id === "evBattles") state.form.challenge.battles = Math.max(1, Number(t.value) || 1);
     else if (t.id === "evWinText") state.form.challenge.winText = t.value;
     else if (t.id === "evFailText") state.form.challenge.failText = t.value;
+    else if (t.classList.contains("ev-choice-id")) state.form.choices[Number(t.dataset.ci)].choiceId = t.value;
     else if (t.classList.contains("ev-choice-text")) state.form.choices[Number(t.dataset.ci)].text = t.value;
     else if (t.classList.contains("ev-choice-result")) state.form.choices[Number(t.dataset.ci)].resultText = t.value;
   }

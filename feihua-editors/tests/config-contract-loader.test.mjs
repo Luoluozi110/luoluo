@@ -7,7 +7,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const html = readFileSync(join(root, 'index.html'), 'utf8');
 const localContract = 'assets/js/feihua-contract.js';
 const common = 'assets/js/common.js';
-const runtimeContract = join(root, '..', 'feihuaqi-playable', 'js', 'engine', 'config-contract.js');
+const repo = join(root,'..');
+const runtimeContract = join(repo, existsSync(join(repo,'js','engine','config-contract.js')) ? '.' : 'feihuaqi-playable', 'js','engine','config-contract.js');
 
 // 编辑器自包含本地契约：file:// / 本地 http / GitHub Pages 子目录部署均无跨目录 404
 assert.ok(html.includes(`<script src="${localContract}`), '编辑器从自身 assets/js/feihua-contract.js 加载契约（自包含）');
@@ -21,6 +22,8 @@ assert.ok(!/document\.write\(/.test(html), '已移除 document.write 回退（�
 const contractAt = html.indexOf(localContract);
 const commonAt = html.indexOf(common);
 assert.ok(contractAt > 0 && commonAt > 0 && contractAt < commonAt, '契约脚本必须先于 common.js 执行');
-assert.match(html, /window\.GAME_CONTENT_VERSION\s*=\s*14/, '编辑器页面必须注入当前云端工程版本，阻止旧缓存发布');
+const current = JSON.parse(readFileSync(join(repo,'feihua-content.json'),'utf8'))._version;
+assert.ok(Number.isSafeInteger(current) && current > 0);
+assert.equal(Number(html.match(/window\.GAME_CONTENT_VERSION\s*=\s*(\d+)/)?.[1]),current, '编辑器与工程版本必须相同，阻止旧缓存发布');
 
 console.log('config-contract-loader.test.mjs: 编辑器契约静态优先 + 线上回退加载顺序通过');

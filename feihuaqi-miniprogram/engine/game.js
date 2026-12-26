@@ -439,12 +439,13 @@ export class Game {
     });
   }
 
-  recordNarrativeEventChoice(ev, choiceText, resultText) {
+  recordNarrativeEventChoice(ev, choiceText, resultText, choiceId = '') {
     const state = this.ensureNarrativeState();
     const eventId = String(ev && ev.id || '');
     if (!eventId || state.eventChoices.some(item => item && item.eventId === eventId)) return;
     state.eventChoices.push({
-      eventId, eventName: String(ev && ev.name || '奇遇').slice(0, 40),
+      eventId, choiceId:String(choiceId || '').slice(0,48),
+      eventName: String(ev && ev.name || '奇遇').slice(0, 40),
       choiceText: String(choiceText || '').slice(0, 120), resultText: String(resultText || '').slice(0, 180),
       chapter: this.poetryChapter(), turn: Number(this.s.turn) || 0
     });
@@ -452,14 +453,29 @@ export class Game {
     this.rememberPoetry({ type: 'event', refId: eventId, resultText });
   }
 
-  /** 已命中的强回声会在下一次换圈或入殿时统一返场；无随机，每条仅一次。 */
+  // 只用事件和稳定选项编号配对。旧档缺少 choiceId 时，正文使用中性版本。
+  narrativeEchoes() {
+    const state = this.ensureNarrativeState();
+    const chains = this.narrativeConfig().echoChains || [];
+    const hits = [];
+    for (const item of state.eventChoices) {
+      const chain = chains.find(c => c && c.id && c.eventId === item?.eventId);
+      if (!chain) continue;
+      const branch = item.choiceId && chain.branches?.find(b => b.choiceId === item.choiceId);
+      hits.push({
+        id:chain.id, eventId:item.eventId, eventName:item.eventName, choiceId:branch?.choiceId || '',
+        turn:item.turn, title:chain.title || '旧选回声', text:branch?.text || chain.text || '',
+        mark:branch?.mark || '', prop:branch?.prop || '', note:branch?.note || ''
+      });
+    }
+    return hits;
+  }
+
   consumeNarrativeEchoes() {
     const state = this.ensureNarrativeState();
-    const seen = new Set(state.eventChoices.map(item => item && item.eventId));
-    const chains = Array.isArray(this.narrativeConfig().echoChains) ? this.narrativeConfig().echoChains : [];
-    const hits = chains.filter(chain => chain && chain.id && seen.has(chain.eventId) && !state.echoesShown[chain.id]);
-    for (const chain of hits) state.echoesShown[chain.id] = true;
-    return hits.map(chain => ({ id: String(chain.id), title: String(chain.title || '旧选回声'), text: String(chain.text || '') }));
+    const hits = this.narrativeEchoes().filter(hit => !state.echoesShown[hit.id]);
+    for (const hit of hits) state.echoesShown[hit.id] = true;
+    return hits;
   }
 
   chapterTactics() {
@@ -2104,7 +2120,7 @@ export class Game {
     if (this.ui.showChoiceEcho) this.ui.showChoiceEcho(echo);
     else this.ui.toast(`已选择：${choiceText}\n${resultText}`);
     this.push(`选择「${echo.eventName}」：${choiceText}｜${resultText}`);
-    this.recordNarrativeEventChoice(ev, choiceText, resultText);
+    this.recordNarrativeEventChoice(ev, choiceText, resultText, c.choiceId);
     await this.applyEffect(c.effect || {});
     return echo;
   }
@@ -2577,7 +2593,7 @@ export class Game {
       const gateWithInk = Object.assign({}, gate, {
         inkSummary: this.choiceInkSummary(this.s.phase),
         chapterTactics: this.chapterTactics(),
-        echoes: this.consumeNarrativeEchoes(),
+        echoes: closingChapter ? this.consumeNarrativeEchoes() : [],
         relations: this.relationBeats(gate.transition),
         chapterDraft
       });
@@ -4209,6 +4225,7 @@ export class Game {
       this.ensurePoetryState(), this.narrativeConfig().endScroll || {},
       this.poetryContext({
         endReason: reason,
+        imprints: this.narrativeEchoes().filter(item => item.mark && this.ensureNarrativeState().echoesShown[item.id]),
         narrativeEpilogue: [summary.inkEpilogue, summary.narrativeEpilogue].filter(Boolean).join('\n'),
         sideQuestEpilogue: summary.sideQuestEpilogue
       })

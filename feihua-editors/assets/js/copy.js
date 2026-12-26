@@ -239,7 +239,7 @@
       : String(s || "");
     const nvNames = (N.stageChange && N.stageChange.names) || {};
     const narrativeMatch = !q || "叙事弹窗".includes(q) || "终局成卷".includes(q) || "开局".includes(q) || "阶段切换".includes(q) || "序章".includes(q) || "文风".includes(q) || "晋阶".includes(q) || "会试圈".includes(q) || "隐藏终圈".includes(q) || "桃源".includes(q)
-      || [N.prologue, N.zeitgeist, N.stageChange, N.lap2Intro, N.hiddenFinal, N.endScroll].some(s => s && nv(s).toLowerCase().includes(q))
+      || [N.prologue, N.zeitgeist, N.stageChange, N.lap2Intro, N.hiddenFinal, N.endScroll, N.echoChains].some(s => s && nv(s).toLowerCase().includes(q))
       || Object.values(nvNames).join(" ").toLowerCase().includes(q);
     if (narrativeMatch) {
       const prologueCard = `
@@ -293,13 +293,25 @@
           <label class="copy-lbl">失败·正文</label>${field("narrative.hiddenFinal.defeat.text", D.text, 6, "终圈失败但保留金榜的文案")}
           <label class="copy-lbl">失败·按钮</label>${field("narrative.hiddenFinal.defeat.button", D.button, 1, "记下此问")}
         </div></div>`;
+      const echoCards = (N.echoChains || []).map((chain, i) => {
+        const path = "narrative.echoChains." + i;
+        return `<div class="q-card"><div class="meta"><span class="q-id">${C.esc(chain.eventId)}</span><span>旧选回声 · ${C.esc(chain.title)}</span></div><div class="q-main">
+          <label class="copy-lbl">没有选择记录时的中性文案</label>${field(path+".text",chain.text,2)}
+          ${(chain.branches || []).map((b,j)=>{
+            const branch = path+".branches."+j;
+            return `<label class="copy-lbl">${C.esc(b.choiceId)} · 换圈回声</label>${field(branch+".text",b.text,2)}
+              <label class="copy-lbl">卷末印记</label>${field(branch+".mark",b.mark,1)}
+              <label class="copy-lbl">卷末小记</label>${field(branch+".note",b.note,2)}`;
+          }).join("")}
+        </div></div>`;
+      }).join("");
       const endScrollCard = `
         <div class="q-card"><div class="meta"><span class="q-id">endScroll</span><span class="badge r-common">终局成卷（章节句 / 标题 / 尾印）</span></div><div class="q-main">
           <div class="hint">本块决定终局成卷的章节句、标题候选、结局尾印与回退文案。结构会直接被游戏读取；请在 JSON 保持有效后再离开输入框。</div>
           <label class="copy-lbl">终局成卷文案 JSON</label>${jsonField("narrative.endScroll", N.endScroll, 28, '{"chapterLines":[],"titles":[],"endings":{}}')}
         </div></div>`;
       html.push(`<h4 class="copy-group">叙事文案（narrative.json · 开局 / 阶段 / 隐藏终圈 / 终局成卷）</h4>`
-        + prologueCard + zeitgeistCard + stageCard + lap2Card + hiddenCard + endScrollCard);
+        + prologueCard + zeitgeistCard + stageCard + lap2Card + hiddenCard + echoCards + endScrollCard);
     }
 
     list.innerHTML = html.join("");
