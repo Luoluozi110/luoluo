@@ -9,13 +9,10 @@
 // 用法：node scripts/build-engine.mjs
 // 注意：本脚本对同一份源多次运行是幂等的。
 
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { mpRoot, h5Root, publishText, MAIN_PKG } from './shared-source.mjs';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const mpRoot = resolve(here, '..');
-const h5Root = resolve(mpRoot, '..', 'feihuaqi-playable');
 const srcEngine = join(h5Root, 'js', 'engine');
 const outEngine = join(mpRoot, 'engine');
 
@@ -34,7 +31,6 @@ function copyEngine() {
     console.error(`找不到引擎源目录：${srcEngine}`);
     process.exit(1);
   }
-  mkdirSync(outEngine, { recursive: true });
   let count = 0;
   let stripped = 0;
   for (const name of readdirSync(srcEngine)) {
@@ -42,7 +38,7 @@ function copyEngine() {
     const code = readFileSync(join(srcEngine, name), 'utf8');
     const next = stripVersionQuery(code);
     if (next !== code) stripped++;
-    writeFileSync(join(outEngine, name), next, 'utf8');
+    publishText(join(outEngine, name), next);
     count++;
   }
   console.log(`引擎文件 ${count} 个 -> engine/（其中 ${stripped} 个含待剥离的缓存戳）`);
@@ -55,13 +51,10 @@ function buildEmbedConfig() {
     process.exit(1);
   }
   const bag = {};
-  for (const name of readdirSync(cfgDir)) {
-    if (!name.endsWith('.json')) continue;
-    const key = name.replace(/\.json$/, '');
-    bag[key] = JSON.parse(readFileSync(join(cfgDir, name), 'utf8'));
+  for (const key of MAIN_PKG.slice().sort()) {
+    bag[key] = JSON.parse(readFileSync(join(cfgDir, key + '.json'), 'utf8'));
   }
-  // album 在 pkg-codex 分包，主包先给空数组占位，进入图鉴时再合并。
-  if (!bag.album) bag.album = [];
+  if (!bag.album || !bag.sidequests) throw new Error('主包必须包含图鉴和支线配置');
 
   const banner =
     '// 自动生成，请勿手改。\n' +
@@ -69,7 +62,7 @@ function buildEmbedConfig() {
     '// 再由 scripts/build-engine.mjs 编译为 ES Module。\n' +
     '// 重新生成：node scripts/sync-config.mjs && node scripts/build-engine.mjs\n\n';
   const body = `export const RAW_CONFIG = ${JSON.stringify(bag)};\n\nexport default RAW_CONFIG;\n`;
-  writeFileSync(join(outEngine, 'embed-config.js'), banner + body, 'utf8');
+  publishText(join(outEngine, 'embed-config.js'), banner + body);
 
   const kb = Buffer.byteLength(body, 'utf8') / 1024;
   console.log(`配置已编译 engine/embed-config.js（${Object.keys(bag).length} 个键，${kb.toFixed(1)}KB）`);
