@@ -198,3 +198,25 @@ test('小程序首骰和追加按版本提交，战后可查阅本场计分',asy
   assert.equal((await wait).receipt.spent,4);
   host.onUnload();
 });
+
+test('小程序可查阅文心、按实际报价精进并当场保存，重复提交不重复扣费',async()=>{
+  items.clear();
+  const host=openPage();
+  const g=host.game;
+  const cues=[];
+  host.feedback.play=cue=>cues.push(cue);
+  host.openTalents();
+  const card=host.data.talents.find(t=>t.available);
+  assert.ok(card && card.next && card.desc && card.next!==card.desc);
+  const confirm={currentTarget:{dataset:{id:card.id,level:card.level}}};
+  await host.nextTurn();await host.autoRun();
+  assert.equal(g.s.turn,0);
+  host.upgrade(confirm);host.upgrade(confirm);
+  assert.deepEqual(cues,['talent']);
+  assert.equal(g.s.inspiration,card.after);
+  assert.equal(g.s.talentLevels[card.id],card.level+1);
+  assert.equal(resumeGame().game.s.talentLevels[card.id],card.level+1);
+  host.openTalents();host.upgrade(confirm);
+  assert.equal(g.s.inspiration,card.after);
+  host.closeTalents();host.onUnload();
+});

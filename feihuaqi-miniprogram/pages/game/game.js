@@ -22,6 +22,8 @@ import {
 import { getLoadoutCards } from '../../utils/album-state.js';
 import { silent } from '../../utils/cloud.js';
 import storage from '../../utils/storage.js';
+import { talentEffectText } from '../../engine/talent-text.js';
+import { createFeedback } from '../../utils/feedback.js';
 
 const AUTO_MAX_TURNS = 400;
 
@@ -62,9 +64,13 @@ Page({
     dialog: null,
     loadoutNames: [],
     resumed: false,
+    sfxMuted: false,
+    talents: null,
   },
 
   onLoad(query) {
+    this.feedback=createFeedback(wx,storage);
+    this.setData({sfxMuted:this.feedback.muted()});
     this.pendingToast = '';
     this.pendingResolve = null;
     this.raw = null;
@@ -114,7 +120,43 @@ Page({
     }
   },
 
+  onShow() { this.feedback?.show(); },
+  onHide() { this.feedback?.hide(); },
+
+  toggleSfx() {
+    if (!this.feedback) return;
+    const sfxMuted=this.feedback.toggle();
+    this.setData({sfxMuted});
+    if (!sfxMuted) this.feedback.play('move');
+  },
+
+  openTalents() {
+    if (!this.game || this.data.busy || this.data.dialog || this.data.failed || this.game.s.over) return;
+    const s=this.game.s;
+    const talents=[...s.passive,...s.active].map(t=>{
+      const q=this.game.talentUpgradeQuote(t.id);
+      const level=Number(s.talentLevels[t.id])||1;
+      const levels=this.game.cfg.talentUpgradeById?.get(t.id)?.levels;
+      return {id:t.id,name:t.name,level,desc:talentEffectText(t),
+        next:levels?.[level] ? talentEffectText({...t,...levels[level]}) : '',available:q.ok,reason:q.reason||'',cost:q.cost||0,
+        after:s.inspiration-(q.cost||0)};
+    });
+    this.setData({talents});
+  },
+  closeTalents() { this.setData({talents:null}); },
+  upgrade(e) {
+    if (!this.game || this.disposed || this.data.busy || this.data.dialog || !this.data.talents || this.game.s.over) return;
+    const {id,level}=e.currentTarget.dataset;
+    const q=this.game.talentUpgradeQuote(id);
+    if (!q.ok || q.level!==Number(level)) return;
+    const result=this.game.upgradeTalent(id);
+    if (!result.ok) return;
+    this.feedback?.play('talent');
+    this.setData({vm:project(this.game),talents:null,toast:'文心已升至 '+result.level+' 级'});
+  },
+
   onUnload() {
+    this.feedback?.dispose();
     this.disposed = true;
     this.pendingResolve = null;
     this.raw = null;
@@ -132,7 +174,10 @@ Page({
    */
   onEngineEvent(evt) {
     if (evt.type === 'request') return this.onRequest(evt);
+    if (evt.type === 'highlight') this.feedback?.play('move');
+    if (evt.type === 'talentGain') this.feedback?.play('talent');
     if (evt.type === 'result') {
+      this.feedback?.play(['jinbang','taoyuan'].includes(evt.summary?.reason)?'win':'lose');
       this.setData({ summary: projectSummary(evt.summary), dialog: null, resumed: false });
       this.submitScore(evt.summary);
       // 对局已结束，自动存档不再有续玩价值；留着反而会让「继续游戏」指向一局终局
@@ -253,6 +298,7 @@ Page({
   resolveDialog(value) {
     const fn = this.pendingResolve;
     if (!fn || this.disposed) return;
+    if (this.battleOut) this.feedback?.cancel();
     this.pendingResolve = null;
     this.raw = null;
     this.battleOut = null;
@@ -325,6 +371,7 @@ Page({
     const out = this.raw.dice.finish(Number(e.currentTarget.dataset.rev));
     if (!out) return;
     this.battleOut = out;
+    this.feedback?.play('finish',out.mech?.wea?.hit?'counter':'');
     this.setData({
       'dialog.step': BATTLE_STEP.RESULT,
       'dialog.result': {
@@ -345,7 +392,7 @@ Page({
   /* ---------------- 回合推进 ---------------- */
 
   nextTurn() {
-    if (this.data.failed || this.data.busy || !this.game || this.data.dialog) return Promise.resolve();
+    if (this.data.talents || this.data.failed || this.data.busy || !this.game || this.data.dialog) return Promise.resolve();
     if (this.game.s && this.game.s.over) return Promise.resolve();
     this.setData({ busy: true });
     return playTurn(this.game).then(() => this.flush(), err => this.turnFailed(err));
@@ -372,7 +419,7 @@ Page({
 
   // 自动行棋只跳过没有选择的回合。遇到任何决策均由玩家接管。
   async autoRun() {
-    if (this.data.running || this.data.busy || this.data.dialog || !this.game || this.data.failed) return;
+    if (this.data.talents || this.data.running || this.data.busy || this.data.dialog || !this.game || this.data.failed) return;
     this.setData({ running:true, busy:true });
     try {
       for (let turns = 0; this.game && !this.game.s.over && turns < AUTO_MAX_TURNS; turns++) {

@@ -2,9 +2,11 @@
   <view wx:if="{{!summary}}" class="hud">
     <view class="hud__top">
       <text class="hud__title">{{vm.schoolName}} · 第 {{vm.lap}} 圈</text>
+      <view class="hud__tools" bindtap="toggleSfx">音效{{sfxMuted ? '关' : '开'}}</view>
       <text class="hud__turn">回合 {{vm.turn}}</text>
     </view>
 
+    <view wx:if="{{vm.passiveCount || vm.activeCount}}" class="hud__tools" bindtap="openTalents">文心 {{vm.passiveCount + vm.activeCount}} · 查看与精进</view>
     <view class="hud__insp">
       <text class="hud__label">灵感</text>
       <view class="hud__bar">
@@ -44,6 +46,20 @@
     <view class="fh-btn fh-btn--primary" bindtap="nextTurn">{{busy ? '推演中…' : '下一步'}}</view>
     <view class="fh-btn" bindtap="autoRun">{{running ? '推演中…' : '自动行棋至下次选择'}}</view>
     <view class="fh-btn" bindtap="backToMenu">返回</view>
+  </view>
+
+  <view wx:if="{{talents}}" class="dlg">
+    <view class="dlg__panel">
+      <view class="dlg__title">文心精进 · 灵感 {{vm.inspiration}}</view>
+      <view class="dlg__opt" wx:for="{{talents}}" wx:key="id">
+        <view>{{item.name}} · {{item.level}} 级</view>
+        <view class="dlg__hint">{{item.desc}}</view>
+        <view wx:if="{{item.next}}" class="dlg__hint">下一级 · {{item.next}}</view>
+        <view wx:if="{{item.available}}" class="dlg__btn" data-id="{{item.id}}" data-level="{{item.level}}" bindtap="upgrade">升一级 · 耗 {{item.cost}} 灵感，余 {{item.after}}</view>
+        <view wx:else class="dlg__hint">{{item.reason}}</view>
+      </view>
+      <view class="dlg__confirm fh-btn fh-btn--primary" bindtap="closeTalents">回到棋盘</view>
+    </view>
   </view>
 
   <!-- 对话框：引擎发问 → 玩家应答 → Promise 兑现 -->
@@ -128,7 +144,7 @@
 
         <block wx:if="{{dialog.step === 'style' || dialog.step === 'manner'}}">
           <view wx:if="{{dialog.view.actives.length}}" class="dlg__hint">主动文心 · 灵感 {{dialog.view.inspiration}}</view>
-          <view wx:for="{{dialog.view.actives}}" wx:key="id" class="dlg__btn {{item.cost > dialog.view.inspiration ? 'dlg__opt--off' : ''}}" data-id="{{item.id}}" data-request="{{dialog.requestId}}" bindtap="useBattleActive">{{item.name}} · 耗 {{item.cost}} 灵感</view>
+          <view wx:for="{{dialog.view.actives}}" wx:key="id" class="dlg__btn {{item.cost > dialog.view.inspiration ? 'dlg__opt--off' : ''}}" data-id="{{item.id}}" data-request="{{dialog.requestId}}" bindtap="useBattleActive">{{item.name}} · 耗 {{item.cost}} 灵感<view class="dlg__hint">{{item.desc}}</view></view>
         </block>
         <block wx:if="{{dialog.step === 'encounter'}}">
           <view wx:for="{{dialog.view.hints}}" wx:key="tag" class="dlg__hint">{{item.title}} · {{item.body}}</view>

@@ -309,3 +309,5 @@
   font-weight: 500;
   color: var(--fh-seal);
 }
+
+.hud__tools { display:inline-flex; align-items:center; min-height:44px; padding:0 10rpx; color:var(--fh-ink); font-size:26rpx; }

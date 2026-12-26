@@ -10,6 +10,7 @@
 //
 // 这份适配器同时被小程序页面和 Node 自检复用，因此不能引用 wx。
 
+import { talentEffectText } from '../engine/talent-text.js';
 import { intentHint } from '../engine/mech-hints.js';
 import { ATTR_NAMES, STYLE_NAMES, CREATIVE_KEYS } from '../engine/rules.js';
 
@@ -107,7 +108,7 @@ function projectBattle(session) {
       index: i,
       id: t.id,
       name: t.name,
-      desc: (t.effect && t.effect.desc) || t.desc || '',
+      desc: talentEffectText(t),
     })),
   };
 }
