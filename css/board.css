@@ -1,7 +1,7 @@
 /* board.css —— 镜头可切换棋盘（桌面默认 2.5D；?boardView=flat 显式关闭） */
-@import url('./board-polish.css?v=20260912board1');
-@import url('./board-scenery.css?v=20260922garden2');
-@import url('./board-motion.css?v=20260922motion3');
+@import url('./board-polish.css?v=20261227-d8b9cdbd45cc');
+@import url('./board-scenery.css?v=20261227-ca79d0c09215');
+@import url('./board-motion.css?v=20261227-36d45357886e');
 
 #scene {
   position: absolute; inset: 0;
