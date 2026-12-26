@@ -85,11 +85,25 @@ export async function loadConfig() {
   // 必需与可选配置同批发起，避免先等 11 个必需文件、再多等一轮可选文件的网络往返。
   // HTTP/2 下这些小型 JSON 可复用同一连接；任一可选文件缺失仍只按原约定降级，不阻断启动。
   const required = FILES.map(async n => [n, await loadOne(n)]);
+  const unavailable = new Set();
   const optional = OPTIONAL_FILES.map(async n => {
     try { return [n, await loadOne(n)]; }
-    catch (_) { configSource[n] = '缺失'; return [n, OPTIONAL_DEFAULTS[n]]; }
+    catch (_) {
+      configSource[n] = '缺失';
+      unavailable.add(n);
+      return [n, copyJson(OPTIONAL_DEFAULTS[n])];
+    }
   });
   const cfg = Object.fromEntries(await Promise.all([...required, ...optional]));
+  // 缺失与显式传来空对象的含义不同。故事使用界面的内置文本，支线缺失时沿用引擎的空路线。
+  // 对实际读到的配置仍执行完整契约校验。单局的降级不能改写共享的默认值。
+  if (unavailable.has('narrative')) delete cfg.narrative;
+  if (unavailable.has('sidequests')) delete cfg.sidequests;
+  if (unavailable.has('sidequest-talents') && Array.isArray(cfg.talents) && Array.isArray(cfg.synergies)) {
+    const available = new Set(cfg.talents.map(t => t?.id));
+    cfg.synergies = cfg.synergies.filter(s => !Array.isArray(s?.members)
+      || s.members.every(id => available.has(id)));
+  }
   normalizeNpcIds(cfg);
   CONTRACT.assertConfig(cfg);
   return normalizeConfig(cfg);

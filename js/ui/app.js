@@ -4,7 +4,7 @@
  * 串起「选流派 → 装配名篇 → 对局 → 新解锁 → 结算」全流程。
  */
 import { initialConfig } from './startup-config.js';
-import { applyProjectOverride, loadCloudUrl, CONTENT_KEYS } from '../engine/config.js?v=20260904pairbonds1';
+import { applyProjectOverride, loadCloudUrl, CONTENT_KEYS, configSource } from '../engine/config.js?v=20260904pairbonds1';
 import { Game, schoolStartPreview } from '../engine/game.js?v=20260903wenxinbonds2';
 import { BoardView } from './board.js?v=20260831firstrun1';
 import { Hud, radarSVG } from './hud.js?v=20260903wenxinbonds2';
@@ -1096,6 +1096,11 @@ function configSummary() {
   const sources = [cloudProject ? '云端' + version(cloudProject) : '内置内容'];
   if (customProject) sources.push('自定义' + version(customProject));
   if (queuedConfig) sources.push('下局生效');
+  const optionalNames = { album:'名篇', synergies:'羁绊', 'npc-mechanics':'对手机制', 'talent-upgrade':'文心升级',
+    narrative:'故事', sidequests:'支线', 'sidequest-talents':'支线文心', 'sidequest-npcs':'支线对手' };
+  const missing = Object.keys(optionalNames).filter(key => configSource[key] === '缺失'
+    && cloudProject?.[key] == null && customProject?.[key] == null);
+  if (missing.length) sources.push('已用备用配置（' + missing.map(k => optionalNames[k]).join('、') + '）');
   sources.push('数值 v' + (queuedConfig || cfg).numericVersion);
   return sources.join(' · ') + (cloudFailure ? '。' + cloudFailure : '');
 }
