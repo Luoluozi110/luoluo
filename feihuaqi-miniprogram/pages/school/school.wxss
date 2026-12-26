@@ -1,60 +1,7 @@
-.school {
-  min-height: 100vh;
-  padding: 48rpx 40rpx 64rpx;
-  box-sizing: border-box;
-}
-
-.school__title {
-  font-size: 44rpx;
-  font-weight: 500;
-}
-
-.school__sub {
-  margin-top: 12rpx;
-  font-size: 26rpx;
-  color: var(--fh-ink-soft);
-}
-
-.school__loading {
-  margin-top: 80rpx;
-  text-align: center;
-  color: var(--fh-ink-soft);
-}
-
-.school__list {
-  margin-top: 48rpx;
-  display: flex;
-  flex-direction: column;
-  gap: 24rpx;
-}
-
-.school__card {
-  padding: 32rpx;
-  transition: transform 0.15s ease;
-}
-
-.school__card--hover {
-  transform: translateY(-4rpx);
-}
-
-.school__name {
-  font-size: 36rpx;
-  font-weight: 500;
-}
-
-.school__desc {
-  margin-top: 12rpx;
-  font-size: 26rpx;
-  line-height: 1.7;
-  color: var(--fh-ink-soft);
-}
-
-.school__enter {
-  margin-top: 20rpx;
-  font-size: 26rpx;
-  color: var(--fh-seal);
-}
-
-.school__back {
-  margin-top: 48rpx;
-}
+.school__card { border-left: 4px solid var(--fh-jade); }
+.school__card:nth-child(4) { border-left-color:#b5833a; }
+.school__card:nth-child(5) { border-left-color:var(--fh-seal); }
+.school__active { background: #fff4d9; }
+.school__name { font-size:21px; }
+.motto { margin: 4px 0; font-weight:500; }
+.attrs { margin: 8px 0; font-size: 13px; color:var(--fh-jade); white-space:pre-wrap; }

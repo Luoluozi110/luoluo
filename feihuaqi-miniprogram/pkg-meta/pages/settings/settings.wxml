@@ -1,23 +1,39 @@
-<view class="ph">
-  <view class="ph__title">设置</view>
-  <view class="ph__hint">偏好会自动保存在本机，对局内也可随时开关音效。</view>
-
-  <view class="ph__card">
-    <view class="ph__row">
-      <view>
-        <view class="ph__label">对局音效</view>
-        <view class="ph__sub">{{sfxMuted ? '已静音（落子、破招与结算不发声）' : '已开启（落子、破招与结算播放短音）'}}</view>
-      </view>
-      <view class="fh-btn" bindtap="toggleSfx">{{sfxMuted ? '开启音效' : '关闭音效'}}</view>
+<view class="fh-page">
+  <view class="fh-heading">设置与存档</view>
+  <view class="fh-card">
+    <view class="fh-row">
+      <view>对局音效</view>
+      <switch color="#235e53" checked="{{sound}}" bindchange="toggleSound" aria-label="对局音效"/>
     </view>
+    <view class="fh-note">{{sound ? '落子、破招和结算时播放短音。' : '对局音效已关闭。'}}遵循设备静音设置，切到后台会停止播放。</view>
+    <view class="fh-rule fh-row">
+      <view>联网文榜</view>
+      <view class="fh-link" bindtap="toggleOnline">{{online ? '关闭' : '开启'}}</view>
+    </view>
+    <view class="fh-note">{{cloudText}}。关闭后停止新成绩提交并清除本机待提交记录，已上榜的分数会保留。</view>
+    <view wx:if="{{online && !cloudReady}}" class="fh-link" bindtap="retry">重新连接</view>
   </view>
-
-  <view class="ph__card">
-    <view class="ph__label">本机存档状态</view>
-    <view class="ph__sub">{{hasRun ? '有一局未完成的对局，可在主菜单点「继续上局」恢复。' : '当前没有未完成的对局。'}}</view>
+  <view class="fh-card">
+    <view class="fh-title">迁移正式进度</view>
+    <view class="fh-note">{{hasRun ? '有未完成的正式对局，可从主菜单继续。' : '当前没有未完成的正式对局。'}}</view>
+    <view class="fh-note">{{usage}}</view>
+    <view class="fh-note fh-space">每个完整回合后自动保存。存档码包含名篇、图鉴、传承和正式对局，可在兼容版本间迁移。请私下保管，其中可能含有你的名号。</view>
+    <view class="fh-pair fh-space">
+      <view class="fh-btn" bindtap="exportProgress">导出存档码</view>
+      <view class="fh-btn" bindtap="importProgress">导入存档码</view>
+    </view>
+    <view wx:if="{{mode === 'export'}}" class="fh-rule">
+      <view class="fh-note">存档码共 {{code.length}} 个字符，请勿发给他人。</view>
+      <view class="fh-btn fh-space" bindtap="copyProgress">复制完整存档码</view>
+      <scroll-view scroll-y class="code"><text user-select="{{true}}">{{code}}</text></scroll-view>
+    </view>
+    <block wx:elif="{{mode === 'import'}}">
+      <textarea class="code" maxlength="-1" placeholder="在此长按粘贴存档码" bindinput="inputCode" />
+      <view class="fh-btn fh-btn--primary" bindtap="replaceProgress">检查并导入</view>
+    </block>
+    <view wx:if="{{error}}" class="fh-caption fh-space">{{error}}</view>
+    <view wx:if="{{mode}}" class="fh-link" bindtap="close">收起存档码</view>
   </view>
-
-  <view class="ph__actions">
-    <view class="fh-btn fh-btn--primary" bindtap="back">返回主菜单</view>
-  </view>
+  <view wx:if="{{updateReady}}" class="fh-btn fh-space" bindtap="update">重启应用新版本</view>
+  <view class="fh-link fh-space" bindtap="back">返回主菜单</view>
 </view>

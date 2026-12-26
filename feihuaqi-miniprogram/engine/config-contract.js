@@ -2,6 +2,7 @@
  * 飞花棋配置契约：零依赖、无 DOM，浏览器经典脚本 / ES Module / Node 均可加载。
  * 所有入口（本地配置、云端工程、编辑器发布）必须共用本文件，禁止另写字段校验副本。
  */
+const contractHost = {};
 (function (root) {
   'use strict';
 
@@ -589,4 +590,5 @@ const INK_TAGS = new Set(INK_AXES.flat());
     REQUIRED_CONFIG_KEYS, PROJECT_KEYS, ConfigContractError,
     validateConfig, validateProject, assertConfig, assertProject
   };
-})(globalThis);
+})(contractHost);
+export default contractHost.FeihuaConfigContract;

@@ -1,0 +1,2 @@
+.branch { margin-top:10px; padding:12px; border:1px solid var(--fh-line); border-radius:8px; }
+.card--chosen { background:#edf5eb; border-color:var(--fh-jade); }

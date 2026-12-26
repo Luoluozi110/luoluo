@@ -1,24 +1,26 @@
-<view class="ph">
-  <view class="ph__title">三步看懂《文心棋》</view>
-  <view class="ph__lead">沿外圈、中圈、内圈走完科场，通过阶段晋阶试后在殿试夺魁。</view>
-
-  <view class="ph__card">
-    <view class="ph__card-title">1. 掷骰走格</view>
-    <view class="ph__card-text">每回合点「掷骰走一步」前进，落格会触发答题、奇遇、名胜或论战；也可点「连走至下次选择」跳过无选择回合。</view>
+<view class="fh-page">
+  <view class="fh-heading">入门卷 · 从童生到殿试</view>
+  <view class="fh-note">从外圈走到内圈，逐场通过晋阶试，最后在殿试争夺榜首。</view>
+  <view class="fh-note">随时退出，下次从这里续读。教学局独立保存，不消耗传承，也不累计战绩、解锁或上榜。</view>
+  <view wx:if="{{resume}}" class="fh-btn fh-btn--jade fh-space" bindtap="resume">继续上次教学</view>
+  <view class="fh-card">
+    <view class="fh-title">选一派试笔</view>
+    <view class="schools">
+      <view wx:for="{{schools}}" wx:key="id" class="fh-btn {{school === item.id ? 'fh-btn--jade' : ''}}" data-id="{{item.id}}" bindtap="pick">{{item.name}}</view>
+    </view>
+    <block wx:for="{{schools}}" wx:key="id">
+      <view wx:if="{{school === item.id}}" class="fh-note">{{item.desc}}</view>
+    </block>
+    <view class="fh-btn fh-btn--primary fh-space" bindtap="start">{{resume ? '重新试笔' : '开始教学'}}</view>
   </view>
-
-  <view class="ph__card">
-    <view class="ph__card-title">2. 论战比拼</view>
-    <view class="ph__card-text">先看对手的克制提示，再选文体（诗/词/联）与文风。首枚灵感骰免费，点数够用就直接收笔，嫌低再花灵感追加。</view>
+  <view class="fh-card">
+    <view class="fh-title">一 · 看路再落子</view>
+    <view class="fh-note">点前方六格预览去向。点「掷骰走一步」前进，或「连走至下次选择」。途经考场要先应试，再走剩下的步数。</view>
+    <view class="fh-title fh-rule">二 · 论战要留灵感</view>
+    <view class="fh-note">先看克制提示，选文体和文风，免费掷首骰。追加会扣灵感，够用时就收笔。可随时在棋盘上找周小满试笔。</view>
+    <view class="fh-title fh-rule">三 · 积累与取舍</view>
+    <view class="fh-note">心得可以提升属性，构思可在论战中护身，稿页可用于刊行恢复灵感。点「文心查看与升级」可花灵感升级。灵感耗尽会封笔，留足余量再进殿试。</view>
   </view>
-
-  <view class="ph__card">
-    <view class="ph__card-title">3. 管好灵感与文心</view>
-    <view class="ph__card-text">追加骰子、放主动文心、升级文心都要花灵感；灵感归零会提前结束本局。获得文心后点顶部「文心 · 查看与升级」即可强化。</view>
-  </view>
-
-  <view class="ph__actions">
-    <view class="fh-btn fh-btn--primary" bindtap="startGame">去选流派开局</view>
-    <view class="fh-btn" bindtap="back">返回主菜单</view>
-  </view>
+  <view class="fh-btn fh-space" bindtap="startGame">去选流派开正式局</view>
+  <view class="fh-link fh-space" bindtap="back">返回主菜单</view>
 </view>

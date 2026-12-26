@@ -1,3 +1,5 @@
+import { toB64, fromB64 } from '../utils/save-code.js';
+import { engineStorage as localStorage } from '../utils/storage.js';
 /**
  * album.js —— 图鉴 / 累计统计 / 装配 / 存档码。
  *
@@ -15,7 +17,8 @@ import { discardRunFallback, loadRun, RUN_SAVE_KEY, RUN_SAVE_MANUAL_KEY, validat
 
 export const ALBUM_KEY = 'feihua_album';
 export const SAVECODE_KEY = 'feihua_savecode';
-export const REINCARNATE_KEY = 'feihua_reincarnate_v1';
+import { REINCARNATE_KEY } from './reincarnate.js';
+export { REINCARNATE_KEY };
 export const LOADOUT_MAX = 2;
 export const STORE_VERSION = 3;          // v3: 传世名篇成长、分支与熟练度
 export const SAVECODE_VERSION = 2;
@@ -380,23 +383,6 @@ export function loadoutCards(cards, store) {
 }
 
 /* ---------------------------------------------------- 存档码 */
-
-function toB64(str) {
-  const bytes = new TextEncoder().encode(str);
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  if (typeof btoa === 'function') return btoa(bin);
-  return Buffer.from(str, 'utf8').toString('base64');
-}
-
-function fromB64(code) {
-  if (typeof atob === 'function') {
-    const bin = atob(code);
-    const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
-    return new TextDecoder().decode(bytes);
-  }
-  return Buffer.from(code, 'base64').toString('utf8');
-}
 
 function checksum(text) {
   // FNV-1a 32 位校验：识别剪贴板截断、误改与不完整粘贴（不是加密或防作弊）。

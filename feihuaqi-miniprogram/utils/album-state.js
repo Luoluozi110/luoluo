@@ -11,34 +11,6 @@ import * as Album from '../engine/album.js';
 
 export const LOADOUT_MAX = Album.LOADOUT_MAX;
 
-const STYLE_NAMES = { shi: '诗', ci: '词', lian: '联' };
-
-/** 把 unlock 配置翻成人话；未知类型退回原文，便于内容方新增后仍可见 */
-function describeUnlock(unlock) {
-  if (!unlock || typeof unlock !== 'object') return '未知条件';
-  const min = Number(unlock.min) || 0;
-  switch (unlock.type) {
-    case 'styleWins':
-      return `以${STYLE_NAMES[unlock.style] || unlock.style}出战获胜 ${min} 次`;
-    case 'quizzes':
-      return `答对考题 ${min} 道`;
-    case 'fengbi':
-      return `经历封笔（灵感耗尽）${min} 次`;
-    case 'palaceSweep':
-      return `殿试全胜 ${min} 次`;
-    case 'wins':
-      return `累计论战获胜 ${min} 场`;
-    case 'events':
-      return `经历奇遇 ${min} 则`;
-    case 'games':
-      return `完成 ${min} 局对弈`;
-    case 'maxTotal':
-      return `单局总分达到 ${min}`;
-    default:
-      return unlock.desc || `条件：${unlock.type || '未说明'}`;
-  }
-}
-
 /** 开局奖励的说明文字 */
 function describeReward(reward) {
   if (!reward || typeof reward !== 'object') return '';
@@ -64,22 +36,24 @@ export function getAlbumView() {
   const store = Album.loadStore();
   const unlocked = new Set(store.unlocked || []);
   const progress = store.progress || {};
-  const selected = Array.isArray(store.loadout) ? store.loadout : [];
+  const selected = [...new Set(store.loadout || [])].filter(id => RAW_CONFIG.album.some(card => card.id === id));
   const cards = Array.isArray(RAW_CONFIG.album) ? RAW_CONFIG.album : [];
 
   return {
+    temporary: Album.albumTemporary(),
     max: LOADOUT_MAX,
     selected,
     selectedCount: selected.length,
-    unlockedCount: unlocked.size,
+    unlockedCount: cards.filter(c => unlocked.has(c.id)).length,
     totalCount: cards.length,
     cards: cards.map((card) => {
-      const p = progress[card.id] || {};
+      const p = Album.normalizeAlbumProgress(progress[card.id]);
       const level = Number(p.level) || 0;
       const branches = (card.branches || []).map((b) => ({
         id: b.id,
         name: b.name,
         desc: b.desc || '',
+        effects: (b.effects || []).map(effect => (effect.minLevel || 1) + ' 级 · ' + (effect.desc || effect.name)).join('\n'),
         minLevel: Number(b.minLevel) || 1,
         reachable: level >= (Number(b.minLevel) || 1),
       }));
@@ -89,7 +63,10 @@ export function getAlbumView() {
         text: card.text || '',
         rewardDesc: card.rewardDesc || describeReward(card.reward),
         unlocked: unlocked.has(card.id),
-        unlockText: describeUnlock(card.unlock),
+        unlockText: Album.conditionText(card, store.stats),
+        xp: p.xp,
+        nextXp: Album.ALBUM_LEVEL_THRESHOLDS[level] || 0,
+        uses: p.uses,
         level,
         levelName: level > 0 ? Album.albumLevelName(level) : '',
         branch: p.branch || '',
@@ -131,6 +108,7 @@ export function chooseBranch(cardId, branchId) {
   const store = Album.loadStore();
   const card = (RAW_CONFIG.album || []).find((c) => c && c.id === cardId);
   if (!card) return { ok: false, reason: '名篇不存在' };
+  if (!store.unlocked.includes(cardId)) return {ok:false, reason:'该名篇尚未解锁'};
 
   const res = Album.chooseAlbumBranch(store, card, branchId);
   if (res && res.ok) Album.saveStore(res.store);
@@ -142,7 +120,8 @@ export function chooseBranch(cardId, branchId) {
  * 引擎要求的是 card 对象而不是 id，这里做一次映射。
  */
 export function getLoadoutCards() {
-  return Album.loadoutCards(RAW_CONFIG.album || [], Album.loadStore());
+  const store = Album.loadStore();
+  return Album.loadoutCards(RAW_CONFIG.album || [], { ...store, loadout:[...new Set(store.loadout)] });
 }
 
 /** 上一次装配的名篇名称，用于在界面上做提示 */

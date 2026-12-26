@@ -1,60 +1,43 @@
-// localStorage 同步适配器
-// 目的：让 js/engine 里 66 处 localStorage 调用原样可用，不必改动引擎代码。
-// 小程序没有 Web Storage，但 wx.getStorageSync / wx.setStorageSync 是同步 API，
-// 语义上可以做到一一对应，因此在 App 启动时把它挂到全局即可。
-
-const PREFIX = 'fhq_';
-
-function safeKey(key) {
-  return PREFIX + String(key);
-}
+// 小程序的所有本机记录都在独立命名空间中。写失败由调用方回读并决定是否降级。
+const keyOf = key => 'fhq_' + String(key);
 
 const storage = {
   getItem(key) {
     try {
-      const value = wx.getStorageSync(safeKey(key));
-      // Web Storage 语义：键不存在返回 null
-      return value === '' || value === undefined ? null : value;
-    } catch (err) {
-      console.error('[storage] getItem failed', key, err);
-      return null;
-    }
+      const value = wx.getStorageSync(keyOf(key));
+      return value == null || value === '' ? null : String(value);
+    } catch (_) { return null; }
   },
-
   setItem(key, value) {
     try {
-      wx.setStorageSync(safeKey(key), value);
-    } catch (err) {
-      // 超出 10MB 配额时降级：优先保留存档，丢弃统计类数据
-      console.error('[storage] setItem failed', key, err);
-    }
+      wx.setStorageSync(keyOf(key), String(value));
+      return true;
+    } catch (_) { return false; }
   },
-
   removeItem(key) {
     try {
-      wx.removeStorageSync(safeKey(key));
-    } catch (err) {
-      console.error('[storage] removeItem failed', key, err);
-    }
+      wx.removeStorageSync(keyOf(key));
+      return true;
+    } catch (_) { return false; }
   },
-
-  clear() {
-    try {
-      wx.clearStorageSync();
-    } catch (err) {
-      console.error('[storage] clear failed', err);
-    }
-  },
-
-  // 配额诊断：存档写不进去时用于提示用户清理
   usage() {
     try {
       const { currentSize, limitSize } = wx.getStorageInfoSync();
       return { currentSize, limitSize };
-    } catch (err) {
-      return { currentSize: -1, limitSize: -1 };
-    }
+    } catch (_) { return null; }
   },
+};
+
+// 生成的引擎显式导入，微信逻辑层无需把全局对象的属性解析成自由变量。
+// 无头测试允许在加载模块之后注入或替换自己的存储。
+function backend() {
+  if (typeof wx !== 'undefined' && typeof wx.setStorageSync === 'function') return storage;
+  return typeof globalThis !== 'undefined' && globalThis.localStorage || storage;
+}
+export const engineStorage = {
+  getItem(key) { return backend().getItem(key); },
+  setItem(key, value) { return backend().setItem(key, value); },
+  removeItem(key) { return backend().removeItem(key); },
 };
 
 export default storage;

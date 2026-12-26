@@ -1,12 +1,9 @@
-/**
- * config.js —— 配置加载：优先 config/，缺文件或解析失败时回退 config-dev/
- * 契约见 SCHEMA.md。所有内容均来自配置，代码不硬编码题目/事件/棋盘。
- */
+// 小程序只加载包内配置。共享配置契约与数值逻辑由网页端生成。
 
-import './config-contract.js';
+import CONTRACT from './config-contract.js';
 import { normalizeNumericRates } from './numeric.js';
 
-const CONTRACT = globalThis.FeihuaConfigContract;
+import { RAW_CONFIG } from './embed-config.js';
 
 const FILES = [
   'attrs', 'inspiration', 'board', 'questions', 'events',
@@ -62,65 +59,15 @@ export const CONTENT_KEYS = Object.freeze([
   'sidequests', 'sidequest-npcs', 'sidequest-talents'
 ]);
 
-export const configSource = {};   // { attrs: 'config' | 'config-dev' }
-
-async function loadOne(name) {
-  for (const dir of ['config', 'config-dev']) {
-    try {
-      // no-cache：浏览器仍发条件请求复用（304 不重下），兼顾「部署即更新」与「重复访问不重传」。
-      const res = await fetch(`${dir}/${name}.json`, { cache: 'no-cache' });
-      if (!res.ok) continue;
-      const text = await res.text();
-      const data = JSON.parse(text.replace(/^\uFEFF/, ''));
-      configSource[name] = dir;
-      return data;
-    } catch (err) {
-      /* 继续尝试下一个目录 */
-    }
-  }
-  throw new Error(`配置缺失：config/${name}.json 与 config-dev/${name}.json 均不可用`);
-}
-
+export const configSource = {};
 export async function loadConfig() {
-  // 必需与可选配置同批发起，避免先等 11 个必需文件、再多等一轮可选文件的网络往返。
-  // HTTP/2 下这些小型 JSON 可复用同一连接；任一可选文件缺失仍只按原约定降级，不阻断启动。
-  const required = FILES.map(async n => [n, await loadOne(n)]);
-  const optional = OPTIONAL_FILES.map(async n => {
-    try { return [n, await loadOne(n)]; }
-    catch (_) { configSource[n] = '缺失'; return [n, OPTIONAL_DEFAULTS[n]]; }
-  });
-  const cfg = Object.fromEntries(await Promise.all([...required, ...optional]));
+  const cfg = JSON.parse(JSON.stringify(RAW_CONFIG));
   normalizeNpcIds(cfg);
   CONTRACT.assertConfig(cfg);
   return normalizeConfig(cfg);
 }
+export async function loadCloudUrl() { return ''; }
 
-/**
- * 读取「云端同步地址」：优先 config/cloud.json，其次 config-dev/cloud.json。
- * 形如 { "url": "https://raw.githubusercontent.com/.../feihua-content.json" }。
- * 游戏启动时会拉取该地址的内容并合并进 cfg，使所有玩家自动同步编辑器的改动。
- * 返回字符串 url；缺失或为空则返回 ''。
- */
-export async function loadCloudUrl() {
-  for (const dir of ['config', 'config-dev']) {
-    try {
-      const res = await fetch(`${dir}/cloud.json`, { cache: 'no-cache' });
-      if (!res.ok) continue;
-      const o = JSON.parse(await res.text());
-      if (o && typeof o.url === 'string' && o.url.trim()) return o.url.trim();
-    } catch (_) { /* 文件不存在或解析失败则忽略 */ }
-  }
-  return '';
-}
-
-/**
- * 运行时配置覆盖：把「内容编辑器」导出的工程文件（feihua-content.json）合并进已加载的 cfg。
- * project 形如 { _type:'feihua-content', questions, events, talents, 'talent-upgrade', npcs, affinity,
- *   synergies, board, sky, album, schools, grades, narrative }（部分键可缺省）。
- * 只覆盖存在的键；文心与升级表作为同一内容契约同步，其他未提供配置保持原值。返回合并并重新归一化后的新对象。
- * 注：schools / grades / narrative 为「叙事文案编辑器」产出的纯文案覆盖（流派口号/沉浸叙事、段位评语/奖励、
- * 评分文案、开局与阶段切换弹窗文案），直接整体替换对应配置；normalize() 不触碰这几份配置的结构，故覆盖安全。
- */
 export function applyProjectOverride(baseCfg, project, options = {}) {
   if (!project || typeof project !== 'object') return baseCfg;
   project = normalizeNpcIds(copyJson(project));

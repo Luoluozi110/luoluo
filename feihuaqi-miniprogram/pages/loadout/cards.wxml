@@ -1,0 +1,29 @@
+<template name="cards">
+  <view wx:if="{{temporary}}" class="fh-caption">本次操作仅暂存，退出后可能丢失。请检查存储空间。</view>
+  <block wx:for="{{cards}}" wx:key="id">
+    <view wx:if="{{item.unlocked || showLocked}}" class="fh-card {{item.chosen ? 'card--chosen' : ''}}">
+      <view data-id="{{item.id}}" bindtap="toggleCard" role="button">
+        <view class="fh-row">
+          <view class="fh-title">{{item.name}}</view>
+          <view class="{{item.unlocked ? 'fh-chip' : 'fh-note'}}">{{item.chosen ? '已随行 ✓' : item.unlocked ? '选为随行' : '待解锁'}}</view>
+        </view>
+        <view class="fh-note">{{item.unlocked ? item.rewardDesc : item.unlockText}}</view>
+      </view>
+      <view class="fh-row">
+        <view class="fh-caption">{{item.unlocked ? item.levelName + ' · ' + item.xp + (item.nextXp ? ' / ' + item.nextXp : ' · 满级') : ''}}</view>
+        <view class="fh-link" data-id="{{item.id}}" bindtap="toggleDetail">{{expandedId === item.id ? '收起' : '详情'}}</view>
+      </view>
+      <block wx:if="{{expandedId === item.id}}">
+        <view wx:if="{{!item.unlocked}}" class="fh-note">{{item.rewardDesc}}</view>
+        <view wx:if="{{item.text}}">{{item.text}}</view>
+        <view class="branch {{item.branch === sub.id ? 'card--chosen' : ''}}" wx:for="{{item.branches}}" wx:for-item="sub" wx:key="id">
+          <view class="fh-title">{{sub.name}}{{item.branch === sub.id ? ' · 已定型' : ''}}</view>
+          <view class="fh-note">{{sub.desc}}</view>
+          <view class="fh-note fh-pre fh-rule">{{sub.effects}}</view>
+          <view wx:if="{{item.unlocked && !item.branchLocked && sub.reachable}}" class="fh-btn fh-space" data-id="{{item.id}}" data-branch="{{sub.id}}" bindtap="pickBranch">选定此路线</view>
+          <view wx:elif="{{!sub.reachable}}" class="fh-caption">需名篇 {{sub.minLevel}} 级</view>
+        </view>
+      </block>
+    </view>
+  </block>
+</template>

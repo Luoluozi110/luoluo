@@ -1,72 +1,16 @@
+<import src="./cards.wxml"/>
 <view class="lo">
-  <view class="lo__head">
-    <view class="lo__title">装配名篇</view>
-    <view class="lo__sub">流派「{{schoolName}}」已定 · 最多携带 {{max}} 张传世名篇</view>
-    <view class="lo__count">已选 <text class="lo__num">{{selectedCount}}</text> / {{max}} · 已解锁 {{unlockedCount}} / {{totalCount}}</view>
+  <view class="fh-caption">{{schoolName}} · 开卷</view>
+  <view class="fh-heading">填写本局名号（可留空）</view>
+  <input class="name" value="{{playerName}}" placeholder="最多 12 字，留空可直接开局" maxlength="12" bindinput="onNameInput" confirm-type="done" />
+  <view class="fh-row">
+    <view class="fh-title">随行名篇 {{selectedCount}} / {{max}}</view>
+    <view class="fh-note">已解锁 {{unlockedCount}} / {{totalCount}}</view>
   </view>
-
-  <view wx:if="{{unlockedCount === 0}}" class="lo__empty">
-    还没有解锁传世名篇。完成对局即可逐步解锁，下方可以提前查看每张名篇的达成条件。
-  </view>
-
-  <view class="lo__list">
-    <view
-      class="card {{item.unlocked ? '' : 'card--locked'}} {{item.chosen ? 'card--chosen' : ''}}"
-      wx:for="{{cards}}"
-      wx:key="id"
-    >
-      <view class="card__head" data-id="{{item.id}}" bindtap="toggleCard">
-        <view class="card__left">
-          <view class="card__name">{{item.name}}</view>
-          <view class="card__reward">
-            {{item.unlocked ? item.rewardDesc : item.unlockText}}
-          </view>
-        </view>
-        <view class="card__state">
-          <text wx:if="{{item.chosen}}" class="card__tag">随行</text>
-          <text wx:elif="{{item.unlocked}}" class="card__tag card__tag--idle">{{item.level > 0 ? item.levelName : '未启程'}}</text>
-          <text wx:else class="card__tag card__tag--lock">未解锁</text>
-        </view>
-      </view>
-
-      <view class="card__more" data-id="{{item.id}}" bindtap="toggleDetail">
-        {{expandedId === item.id ? '收起' : '详情'}}
-      </view>
-
-      <block wx:if="{{expandedId === item.id}}">
-        <view wx:if="{{item.text}}" class="card__text">{{item.text}}</view>
-
-        <view wx:if="{{item.unlocked}}" class="card__branch">
-          <view class="card__branch-title">成长路线{{item.branchLocked ? '（已定型）' : ''}}</view>
-          <view
-            class="branch {{item.branch === sub.id ? 'branch--on' : ''}} {{sub.reachable ? '' : 'branch--off'}}"
-            wx:for="{{item.branches}}"
-            wx:for-item="sub"
-            wx:key="id"
-            data-id="{{item.id}}"
-            data-branch="{{sub.id}}"
-            bindtap="pickBranch"
-          >
-            <view class="branch__name">{{sub.name}}<text wx:if="{{!sub.reachable}}" class="branch__need"> · 需 Lv{{sub.minLevel}}</text></view>
-            <view class="branch__desc">{{sub.desc}}</view>
-          </view>
-        </view>
-      </block>
-    </view>
-  </view>
-
-  <view class="lo__name">
-    <view class="lo__name-label">填写本局名号（可留空）</view>
-    <input
-      class="lo__name-input"
-      value="{{playerName}}"
-      placeholder="最多 12 字，留空默认用「你」称呼"
-      maxlength="12"
-      bindinput="onNameInput"
-    />
-  </view>
-
-  <view class="lo__actions">
+  <view class="fh-note">{{unlockedCount ? '点名篇切换随行状态。选满后再选会替换最早的一篇。' : '首次开卷无需携带名篇。正式对局中积累战绩，即可逐篇解锁。'}}</view>
+  <view wx:if="{{unlockedCount < totalCount}}" class="fh-link" bindtap="toggleLocked">{{showLocked ? '收起未解锁名篇' : '查看名篇解锁条件'}}</view>
+  <template is="cards" data="{{cards,expandedId,showLocked,temporary}}" />
+  <view class="fh-dock fh-pair">
     <view class="fh-btn" bindtap="back">返回改选流派</view>
     <view class="fh-btn fh-btn--primary" bindtap="start">开始对局</view>
   </view>

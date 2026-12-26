@@ -1,25 +1,15 @@
 <view class="school">
-  <view class="school__head">
-    <view class="school__title">选择流派</view>
-    <view class="school__sub">不同流派决定开局属性、初始文心与专属问心方式</view>
-  </view>
-
-  <view wx:if="{{loading}}" class="school__loading">正在加载流派…</view>
-
-  <view wx:else class="school__list">
-    <view
-      wx:for="{{schools}}"
-      wx:key="id"
-      class="school__card fh-card"
-      data-id="{{item.id}}"
-      bindtap="choose"
-      hover-class="school__card--hover"
-    >
-      <view class="school__name">{{item.name}}</view>
-      <view wx:if="{{item.desc}}" class="school__desc">{{item.desc}}</view>
-      <view class="school__enter">选定此派 ›</view>
+  <view class="fh-heading">选择流派</view>
+  <view class="fh-note">流派决定开局属性、初始文心与问心方式。下方属性已计入造诣与传承。</view>
+  <view wx:for="{{schools}}" wx:key="id" class="fh-card school__card" data-id="{{item.id}}" bindtap="choose" hover-class="school__active" role="button">
+    <view class="fh-row">
+      <view class="school__name">{{item.name}} <text class="fh-note">造诣 {{item.mastery}} 级</text></view>
+      <view class="fh-chip">{{item.talent}} {{item.level}} 级 ›</view>
     </view>
+    <view class="motto">{{item.motto}}</view>
+    <view class="fh-note">{{item.desc}}</view>
+    <view class="attrs">{{item.attrs}}</view>
+    <view class="fh-caption">{{item.conversion}}</view>
   </view>
-
-  <view class="school__back fh-btn" bindtap="back">返回主菜单</view>
+  <view class="fh-link fh-space" bindtap="back">返回主菜单</view>
 </view>

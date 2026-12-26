@@ -1,4 +1,16 @@
-<view class="ph">
-  <view class="ph__title">支线</view>
-  <view class="ph__hint">页面待实装</view>
+<view class="fh-page">
+  <view class="fh-heading">名胜行记</view>
+  <view class="fh-note">落在名胜格时选「入世另行」，每局可走一条路。下一次奇遇或答题将推进第二幕，随后在论战中迎来决战。</view>
+  <view class="fh-card record" wx:if="{{journal}}">
+    <view class="fh-caption">本局手记 · {{journal.stage}}</view>
+    <view class="fh-title">{{journal.title}}</view>
+    <view wx:for="{{journal.lines}}" wx:key="*this" class="fh-rule">{{item}}</view>
+  </view>
+  <view wx:for="{{routes}}" wx:key="id" class="fh-card">
+    <view class="fh-caption">{{item.axes}}</view>
+    <view class="fh-title">{{item.name}}</view>
+    <view class="fh-note">{{item.intro}}</view>
+    <view class="fh-rule">{{item.acts}}</view>
+    <view class="fh-note">{{item.battle}} → {{item.final}}</view>
+  </view>
 </view>

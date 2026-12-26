@@ -1,43 +1,74 @@
-/* 全局样式：变量集中在 page 上，组件内通过 var() 取用 */
 page {
-  --fh-ink: #2c2c2a;
-  --fh-ink-soft: #5f5e5a;
+  --fh-ink: #283e37;
+  --fh-ink-soft: #5c635a;
   --fh-paper: #f3ece0;
-  --fh-paper-raised: #fffdf7;
-  --fh-seal: #b23a2e;
-  --fh-line: rgba(92, 84, 72, 0.18);
-
+  --fh-paper-raised: #fffdf6;
+  --fh-seal: #a23729;
+  --fh-jade: #235e53;
+  --fh-line: rgba(107, 84, 50, .23);
   background: var(--fh-paper);
   color: var(--fh-ink);
-  font-family: -apple-system, "PingFang SC", "Noto Serif CJK SC", serif;
-  font-size: 28rpx;
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 15px;
   line-height: 1.6;
 }
-
+view, scroll-view, button, input, textarea { box-sizing: border-box; }
+button { margin: 0; font-weight: normal; }
+button::after { border: none; }
+.fh-page, .board-page, .lo, .school, .rk {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 18px 16px 26px;
+  padding-bottom: calc(26px + env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+}
+.fh-heading, .fh-title, .dlg__title, .school__name, .result__grade {
+  font-family: "Songti SC", "STSong", "SimSun", serif;
+  font-weight: 700;
+}
+.fh-heading { font-size: 26px; letter-spacing: 2px; line-height: 1.35; }
+.fh-title { font-size: 18px; letter-spacing: 1px; }
+.fh-note { color: var(--fh-ink-soft); font-size: 14px; line-height: 1.65; }
+.fh-caption { color: var(--fh-seal); font-size: 13px; letter-spacing: 1px; }
 .fh-card {
   background: var(--fh-paper-raised);
-  border: 0.5px solid var(--fh-line);
-  border-radius: 16rpx;
+  border: 1px solid var(--fh-line);
+  border-radius: 13px;
+  padding: 15px;
+  margin-top: 12px;
 }
-
-.fh-btn {
+.fh-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fh-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.fh-rule { border-top: 1px solid var(--fh-line); padding-top: 12px; margin-top: 12px; }
+.fh-space { margin-top: 14px; }
+.fh-btn, button.fh-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 88rpx;
-  padding: 0 32rpx;
-  border-radius: 12rpx;
-  border: 0.5px solid var(--fh-line);
+  min-height: 46px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--fh-line);
   background: var(--fh-paper-raised);
-  font-size: 30rpx;
+  text-align: center;
+  color: var(--fh-ink);
+  font-size: 16px;
+  line-height: 1.45;
 }
-
-.fh-btn--primary {
+.fh-btn--primary, button.fh-btn--primary {
   background: var(--fh-seal);
   border-color: var(--fh-seal);
-  color: #ffffff;
+  color: #fff9ea;
+  font-weight: 600;
 }
-
-.fh-btn--disabled {
-  opacity: 0.45;
+.fh-btn--jade { background: var(--fh-jade); color: #fffdf7; border-color: var(--fh-jade); }
+.fh-btn--disabled { background: #eee9df; color:#746e63; }
+.fh-link { color: var(--fh-jade); min-height:44px; display:flex; align-items:center; justify-content:center; padding: 4px 8px; }
+.fh-chip { color: var(--fh-jade); background: #e3efe6; font-size: 13px; padding: 2px 8px; border-radius: 5px; }
+.fh-btn:active, .fh-link:active, .dlg__opt:active, .dlg__btn:active { opacity: .74; }
+.fh-pre { white-space: pre-line; }
+.fh-dock { position: sticky; bottom: 0; background: var(--fh-paper); padding: 10px 0; padding-bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 2; }
+@media(min-width: 520px) {
+  .fh-page, .board-page, .lo, .school, .rk { padding-left: 28px; padding-right: 28px; }
 }

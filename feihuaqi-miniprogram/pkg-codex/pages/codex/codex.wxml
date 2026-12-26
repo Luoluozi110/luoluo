@@ -1,4 +1,14 @@
-<view class="ph">
-  <view class="ph__title">传世名篇</view>
-  <view class="ph__hint">页面待实装</view>
+<import src="../../../pages/loadout/cards.wxml"/>
+<view class="fh-page">
+  <view class="fh-heading">传世名篇</view>
+  <view class="fh-note">已解锁 {{unlockedCount}} / {{totalCount}} · 随行 {{selectedCount}} / {{max}}</view>
+  <view class="fh-card">
+    <view class="fh-title">流派造诣</view>
+    <view class="fh-row fh-rule" wx:for="{{mastery}}" wx:key="id">
+      <view>{{item.name}} · {{item.title}}</view><view class="fh-note">{{item.xp}} {{item.next ? '/ ' + item.next : '· 已满级'}}</view>
+    </view>
+    <view class="fh-note fh-rule">胜 {{stats.wins}} · 平 {{stats.draws}} · 负 {{stats.losses}}　答对 {{stats.quizRight}} 题</view>
+  </view>
+  <view class="fh-note fh-space">点名篇可切换随行状态，下一局生效。满额时替换最早选中的一篇。点详情查看成长路线。</view>
+  <template is="cards" data="{{cards,expandedId,showLocked,temporary}}" />
 </view>

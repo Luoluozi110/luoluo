@@ -1,4 +1,16 @@
-<view class="ph">
-  <view class="ph__title">图鉴阁</view>
-  <view class="ph__hint">页面待实装</view>
+<view class="fh-page">
+  <view class="fh-heading">图鉴阁</view>
+  <view class="fh-note">汇集正式对局中遇到的人与事。</view>
+  <view class="tabs fh-dock">
+    <view wx:for="{{tabs}}" wx:key="key" class="tab {{key === item.key ? 'active' : ''}}" data-key="{{item.key}}" bindtap="select" role="button">{{item.name}} {{item.count}}</view>
+  </view>
+  <view wx:if="{{!entries.length}}" class="fh-card">
+    <view class="fh-title">尚待初遇</view>
+    <view class="fh-note">{{key === 'talents' ? '择派开局时，你的第一枚文心就会记在这里。' : key === 'synergies' ? '在同一局中集齐相应文心，即可点亮羁绊。' : key === 'foes' ? '与对手论战，记录交手胜负与破招次数。' : '行至天象格，记下沿途的风雨晴晦。'}}</view>
+  </view>
+  <view wx:for="{{entries}}" wx:key="id" class="fh-card">
+    <view class="fh-title">{{item.name}}</view>
+    <view class="fh-note">{{item.desc}}</view>
+  </view>
+  <view wx:if="{{missing}}" class="fh-note fh-space">还有 {{missing}} 项待发现</view>
 </view>

@@ -17,6 +17,42 @@
       {
         "value": "test",
         "type": "folder"
+      },
+      {
+        "value": "ARCHITECTURE.md",
+        "type": "file"
+      },
+      {
+        "value": "IMPORT.md",
+        "type": "file"
+      },
+      {
+        "value": "CLOUD-SETUP.md",
+        "type": "file"
+      },
+      {
+        "value": ".gitignore",
+        "type": "file"
+      },
+      {
+        "value": "project.private.config.json",
+        "type": "file"
+      },
+      {
+        "value": "cloudfunctions",
+        "type": "folder"
+      },
+      {
+        "value": "pkg-meta/config",
+        "type": "folder"
+      },
+      {
+        "value": "utils/config-loader.js",
+        "type": "file"
+      },
+      {
+        "value": "utils/engine-host.js",
+        "type": "file"
       }
     ],
     "include": []
@@ -36,7 +72,7 @@
     "uglifyFileName": false,
     "checkInvalidKey": true,
     "checkSiteMap": true,
-    "uploadWithSourceMap": true,
+    "uploadWithSourceMap": false,
     "compileHotReLoad": false,
     "lazyloadPlaceholderEnable": false,
     "useMultiFrameRuntime": true,
@@ -57,7 +93,8 @@
       "ignore": [],
       "disablePlugins": [],
       "outputPath": ""
-    }
+    },
+    "ignoreDevUnusedFiles": false
   },
   "compileType": "miniprogram",
   "libVersion": "3.5.0",

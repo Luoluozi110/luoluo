@@ -6,63 +6,129 @@
   </view>
 </template>
 <view class="board-page">
-  <view wx:if="{{!summary}}" class="hud">
-    <view wx:if="{{saveWarning}}" class="hud__warning">{{saveWarning}}</view>
-    <view class="hud__top">
-      <text class="hud__title">{{vm.schoolName}} · 第 {{vm.lap}} 圈</text>
-      <view class="hud__tools" bindtap="toggleSfx">音效{{sfxMuted ? '关' : '开'}}</view>
-      <text class="hud__turn">回合 {{vm.turn}}</text>
-    </view>
-
-    <view wx:if="{{vm.passiveCount || vm.activeCount}}" class="hud__tools" bindtap="openTalents">文心 {{vm.passiveCount + vm.activeCount}} · 查看与升级</view>
-    <view class="hud__insp">
-      <text class="hud__label">灵感</text>
-      <view class="hud__bar">
-        <view class="hud__bar-fill" style="width:{{vm.inspirationMax ? (vm.inspiration * 100 / vm.inspirationMax) : 0}}%"></view>
-      </view>
-      <text class="hud__num">{{vm.inspiration}}/{{vm.inspirationMax}}</text>
-    </view>
-
-    <view class="hud__attrs">
-      <view class="attr" wx:for="{{vm.attrRows}}" wx:key="key">
-        <text class="attr__label">{{item.name}}</text>
-        <text class="attr__value">{{item.value}}</text>
-      </view>
-    </view>
-
-    <view class="hud__meta">
-      <text>落点 {{vm.cellName}}</text>
-      <text>战绩 胜{{vm.battle.win}} 平{{vm.battle.draw}} 负{{vm.battle.loss}}</text>
-    </view>
+  <view class="fh-card" wx:if="{{fatal}}">
+    <view class="fh-note">{{fatal}}</view>
+    <view class="fh-link" bindtap="backToMenu">返回主菜单</view>
   </view>
-
-  <scroll-view wx:if="{{!summary}}" class="log" scroll-y>
-    <view class="log__row" wx:for="{{vm.logRows}}" wx:key="index">
-      <text class="log__turn">{{item.turn}}</text>
-      <text class="log__text">{{item.text}}</text>
+  <block wx:elif="{{vm && !summary}}">
+    <view class="hud">
+      <view wx:if="{{saveWarning}}" class="hud__warning">{{saveWarning}}</view>
+      <view class="fh-row hud__top">
+        <view class="fh-title">{{vm.schoolName}} · {{vm.phaseName}}</view>
+        <view class="fh-note">第 {{vm.turn}} 回合</view>
+        <view class="fh-link" bindtap="toggleSfx">音效{{sfxMuted ? '关' : '开'}}</view>
+      </view>
+      <view class="hud__insp">
+        <text>灵感</text>
+        <view class="hud__bar">
+          <view class="hud__bar-fill" style="width:{{vm.inspirationMax ? (vm.inspiration * 100 / vm.inspirationMax) : 0}}%"></view>
+        </view>
+        <text>{{vm.inspiration}} / {{vm.inspirationMax}}</text>
+      </view>
+      <view class="hud__attrs">
+        <view class="attr" wx:for="{{vm.attrRows}}" wx:key="key">
+          <view class="attr__label">{{item.name}}</view>
+          <view class="attr__value">{{item.value}}</view>
+        </view>
+      </view>
+      <view class="fh-row hud__meta">
+        <text>{{didRoll ? '掷出 ' + didRoll + ' · ' : ''}}{{vm.cellName}}</text>
+        <text>胜 {{vm.battle.win}}　平 {{vm.battle.draw}}　负 {{vm.battle.loss}}</text>
+      </view>
+      <view wx:if="{{vm.weather}}" class="fh-note">{{vm.weather}}</view>
+      <view class="fh-note" wx:if="{{loadoutNames.length}}">随行 <text wx:for="{{loadoutNames}}" wx:key="*this">{{item}}　</text></view>
     </view>
-  </scroll-view>
+    <view wx:if="{{vm.route}}" class="route">
+      <view class="fh-row">
+        <text class="fh-title">{{vm.route.planned ? '已定策' : '前方六格'}}</text>
+        <text class="fh-note" wx:if="{{vm.route.next}}">距{{vm.route.next.exam}} {{vm.route.next.steps}} 步</text>
+      </view>
+      <view class="route__cells">
+        <view wx:for="{{vm.route.choices}}" wx:key="steps" data-steps="{{item.steps}}" bindtap="selectMove" role="button" aria-label="{{item.steps}} 步，{{item.name}}"
+          class="cell cell--{{item.type}} {{vm.route.planned || selectedMove.steps === item.steps ? 'cell--on' : ''}}">
+          <view class="cell__step">{{item.steps}}</view>{{item.symbol}}
+        </view>
+      </view>
+      <view class="fh-note">{{selectedMove ? selectedMove.name + ' · ' + selectedMove.hint : vm.route.planned ? '下次移动 ' + vm.route.planned + ' 格' : '点格子看去向，途经考场必试。'}}</view>
+      <view wx:if="{{vm.moveCost && selectedMove && !vm.route.planned}}" class="fh-link" bindtap="lockMove">布局谋篇 · 定 {{selectedMove.steps}} 步，耗 {{vm.moveCost}} 灵感</view>
+    </view>
+    <view wx:if="{{failed}}" class="actions">
+      <text>本回合中断，请从最近一次存档恢复。</text>
+      <view class="fh-btn fh-btn--primary" bindtap="retryTurn">读取存档</view>
+      <view class="fh-btn" bindtap="backToMenu">返回菜单</view>
+    </view>
+    <view wx:elif="{{!dialog}}" class="game-actions">
+      <view class="fh-btn fh-btn--primary" bindtap="nextTurn">{{busy ? '行棋中…' : vm.route.planned ? '依策前行' : '掷骰走一步'}}</view>
+      <view class="fh-btn" bindtap="autoRun">{{running ? '行棋中…' : '连走至下次选择'}}</view>
+    </view>
+    <view wx:if="{{vm.tutorial}}" class="guide">
+      <view class="fh-note">入门卷 · {{offerPractice ? '还没遇到论战？先与周小满试笔，不计胜负。' : vm.turn === 0 ? '掷骰开始。遇到考课先点选答案，再确认作答。教学不计时。' : '试笔时可以放心追加，练习结束后灵感不变。'}}</view>
+      <view class="fh-link" bindtap="practice">找周小满试笔</view>
+    </view>
+    <view class="tools">
+      <view class="tool" bindtap="openStudy" role="button">
+        <view>研修与构思 ›</view>
+        <view class="small">心得 {{vm.insight}} · 构思 {{vm.charges}} · 稿 {{vm.pages}}</view>
+      </view>
+      <view class="tool" bindtap="openTalents" role="button">
+        <view>文心查看与升级 ›</view>
+        <view class="small">文心 {{vm.passiveCount + vm.activeCount}} · 羁绊 {{vm.synergies.length}}</view>
+      </view>
+    </view>
+    <view wx:if="{{vm.journal}}" class="fh-link" bindtap="openJournal">{{vm.journal.title}} · 查看手记 ›</view>
+    <view wx:if="{{toast}}" class="toast">{{toast}}</view>
+    <view class="log">
+      <view class="fh-row">
+        <view class="fh-title">行棋录</view>
+        <view wx:if="{{!vm.tutorial}}" class="fh-link" bindtap="saveManual">手动存档</view>
+        <view class="fh-link" bindtap="backToMenu">回主菜单</view>
+      </view>
+      <view class="log__row" wx:for="{{vm.logRows}}" wx:key="index">
+        <text class="log__turn">{{item.turn}}</text><text>{{item.text}}</text>
+      </view>
+    </view>
+  </block>
 
-  <view wx:if="{{toast}}" class="toast">{{toast}}</view>
-
-  <view wx:if="{{failed}}" class="actions">
-    <text>本回合中断，请从最近一次存档恢复。</text>
-    <view class="fh-btn fh-btn--primary" bindtap="retryTurn">读取存档</view>
-    <view class="fh-btn" bindtap="backToMenu">返回菜单</view>
-  </view>
-  <view wx:elif="{{!summary && !dialog}}" class="actions">
-    <view class="fh-btn fh-btn--primary" bindtap="nextTurn">{{busy ? '行棋中…' : '掷骰走一步'}}</view>
-    <view class="fh-btn" bindtap="autoRun">{{running ? '行棋中…' : '连走至下次选择'}}</view>
-    <view class="fh-btn" bindtap="backToMenu">返回菜单</view>
+  <view wx:if="{{study}}" class="dlg">
+    <view class="dlg__panel">
+      <view class="fh-row panel-top"><view class="fh-title">研修与构思</view><view class="fh-link" bindtap="closeStudy">回到棋盘</view></view>
+      <view class="fh-caption">心得 {{study.insight}} / {{study.insightCap}} · 下回合研修 {{study.focusCount}} / {{study.slots}} 项</view>
+      <view class="fh-note">勾选研修方向，积满进度提升属性。也可直接消耗心得提升。</view>
+      <view class="study-row" wx:for="{{study.rows}}" wx:key="key">
+        <view class="fh-btn {{item.focus ? 'fh-btn--jade' : ''}}" data-key="{{item.key}}" data-type="focus" bindtap="studyTap">{{item.focus ? '✓ ' : ''}}{{item.name}} {{item.value}}</view>
+        <text class="small">{{item.progress}}/{{study.need}}</text>
+        <view class="fh-link" data-key="{{item.key}}" data-type="insight" bindtap="studyTap">耗 {{item.cost}} 心得</view>
+      </view>
+      <view class="fh-title fh-rule">构思 {{study.strategy}} / {{study.cap}}</view>
+      <view class="fh-note">本阶段「{{study.planName}}」。下次补充构思时启用所选计划。</view>
+      <view wx:for="{{study.plans}}" wx:key="key" class="dlg__opt {{item.chosen ? 'dlg__opt--on' : ''}}" data-key="{{item.key}}" data-type="plan" bindtap="studyTap">
+        {{item.name}}{{item.chosen ? ' · 已选' : ''}}<view class="fh-note">{{item.desc}}</view>
+      </view>
+      <view class="fh-title fh-rule">稿页 {{study.pages}} / {{study.pageCap}} · 成稿 {{study.fragments}} / {{study.fragmentNeed}}</view>
+      <view class="fh-note">待润色 {{study.polish}} 次 · 已定卷 {{study.volumes}} 次</view>
+      <view wx:for="{{study.actions}}" wx:key="key" class="dlg__opt {{item.ok ? '' : 'dlg__opt--off'}}" data-key="{{item.key}}" data-type="manuscript" bindtap="studyTap">
+        {{item.name}} · 耗 {{item.cost}} 页<view class="fh-note">{{item.desc}}</view>
+      </view>
+      <block wx:if="{{study.conversion}}">
+        <view class="fh-title fh-rule">{{study.conversion.label}}</view>
+        <view class="fh-note">现有 {{study.conversion.amount}} {{study.conversion.resource}}，有 {{study.conversion.chance}}% 机会三心择一。未成功也会消耗资源。</view>
+        <view wx:if="{{study.conversion.available}}" class="fh-btn fh-btn--jade fh-space" bindtap="convertTalent">耗 {{study.conversion.cost}} {{study.conversion.resource}} · 问心</view>
+        <view wx:else class="fh-caption">{{study.conversion.reason}}</view>
+      </block>
+      <view class="fh-btn fh-space" bindtap="closeStudy">回到棋盘</view>
+    </view>
   </view>
 
   <view wx:if="{{talents}}" class="dlg">
     <view class="dlg__panel">
       <view class="dlg__title">文心查看与升级 · 当前灵感 {{vm.inspiration}}</view>
+      <view class="fh-rule" wx:for="{{vm.synergies}}" wx:key="id">
+        <view class="fh-caption">羁绊 · {{item.name}}</view><view class="fh-note">{{item.desc}}</view>
+      </view>
       <view class="dlg__opt" wx:for="{{talents}}" wx:key="id">
         <view>{{item.name}} · Lv{{item.level}}</view>
         <view class="dlg__hint">{{item.desc}}</view>
-        <view wx:if="{{item.next}}" class="dlg__hint">下一级：{{item.next}}</view>
+        <view wx:if="{{item.next}}" class="dlg__hint">下一级 · {{item.next}}</view>
         <view wx:if="{{item.available}}" class="dlg__btn" data-id="{{item.id}}" data-level="{{item.level}}" bindtap="upgrade">升一级（花 {{item.cost}} 灵感，余 {{item.after}}）</view>
         <view wx:else class="dlg__hint">{{item.reason}}</view>
       </view>
@@ -76,6 +142,7 @@
       <!-- 答题 -->
       <block wx:if="{{dialog.key === 'quiz'}}">
         <view class="dlg__title">{{dialog.view.type === 'choice' ? '创作抉择' : '知识考课'}}</view>
+        <view wx:if="{{dialog.left}}" class="fh-caption">剩余 {{dialog.left}} 秒</view>
         <view wx:if="{{dialog.view.scenario}}" class="dlg__scenario">{{dialog.view.scenario}}</view>
         <view class="dlg__stem">{{dialog.view.stem}}</view>
         <view
@@ -122,10 +189,10 @@
       <!-- 博闻抉择 -->
       <block wx:elif="{{dialog.key === 'bowen'}}">
         <view class="dlg__title">博闻抉择</view>
-        <view class="dlg__scenario">知识进度已满，请选择一项立即生效的奖励：</view>
-        <view class="dlg__opt {{dialog.selected === 0 ? 'dlg__opt--on' : ''}}" data-index="0" data-request="{{dialog.requestId}}" bindtap="selectOption">专攻一体（任选一类文体 +3）</view>
+        <view class="dlg__scenario">知识进度已满，选一项奖励立即生效。</view>
+        <view class="dlg__opt {{dialog.selected === 0 ? 'dlg__opt--on' : ''}}" data-index="0" data-request="{{dialog.requestId}}" bindtap="selectOption">专攻一体（当前最低的文体属性 +3）</view>
         <view class="dlg__opt {{dialog.selected === 1 ? 'dlg__opt--on' : ''}}" data-index="1" data-request="{{dialog.requestId}}" bindtap="selectOption">以学驭战（学力 +2、灵感 +2）</view>
-        <view class="dlg__opt {{dialog.selected === 2 ? 'dlg__opt--on' : ''}}" data-index="2" data-request="{{dialog.requestId}}" bindtap="selectOption">兼收并蓄（诗词联各 +1 并触发小奇遇）</view>
+        <view class="dlg__opt {{dialog.selected === 2 ? 'dlg__opt--on' : ''}}" data-index="2" data-request="{{dialog.requestId}}" bindtap="selectOption">兼收并蓄（诗力、词力、联力各 +1）</view>
         <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="confirmDialog">确认选择</view>
       </block>
 
@@ -147,7 +214,10 @@
 
       <!-- 战斗台 -->
       <block wx:elif="{{dialog.key === 'battle'}}">
-        <view class="dlg__title">{{dialog.view.label}}</view>
+        <view class="fh-row">
+          <view class="dlg__title">{{dialog.view.label}}</view>
+          <view wx:if="{{dialog.view.practice}}" class="fh-link" data-request="{{dialog.requestId}}" bindtap="leavePractice">结束试笔</view>
+        </view>
         <view class="dlg__scenario">{{dialog.view.npcName}} · 题目「{{dialog.view.topic}}」{{dialog.view.themeName ? '（' + dialog.view.themeName + '）' : ''}}</view>
 
         <block wx:if="{{dialog.step === 'style' || dialog.step === 'manner'}}">
@@ -155,13 +225,14 @@
           <view wx:for="{{dialog.view.actives}}" wx:key="id" class="dlg__btn {{item.cost > dialog.view.inspiration ? 'dlg__opt--off' : ''}}" data-id="{{item.id}}" data-request="{{dialog.requestId}}" bindtap="useBattleActive">{{item.name}} · 花 {{item.cost}} 灵感<view class="dlg__hint">{{item.desc}}</view></view>
         </block>
         <block wx:if="{{dialog.step === 'encounter'}}">
+          <view wx:if="{{dialog.view.practice}}" class="fh-note">练习用 12 点灵感，首骰免费。追加会消耗练习灵感，随时可退出。</view>
           <view wx:for="{{dialog.view.hints}}" wx:key="tag" class="dlg__hint">{{item.title}} · {{item.body}}</view>
-          <view class="dlg__hint">流程：看克制 → 选文体 → 选文风 → 免费掷首骰（可追加）→ 算分</view>
+          <view class="dlg__hint">看克制 → 选文体 → 选文风 → 免费掷首骰 → 追加或收笔</view>
           <view class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" bindtap="battleNext">看清了，选文体</view>
         </block>
 
         <block wx:elif="{{dialog.step === 'style'}}">
-          <view class="dlg__hint">第 1 步：选择出战文体（分数越高越占优）</view>
+          <view class="dlg__hint">第 1 步 · 选择出战文体（分数越高越占优）</view>
           <view wx:if="{{dialog.view.weaknessText}}" class="dlg__hint">{{dialog.view.weaknessText}}</view>
           <view
             class="dlg__opt {{!item.usable ? 'dlg__opt--off' : ''}}"
@@ -176,7 +247,7 @@
         </block>
 
         <block wx:elif="{{dialog.step === 'manner'}}">
-          <view class="dlg__hint">第 2 步：选择文风（百分比越高加分越多）</view>
+          <view class="dlg__hint">第 2 步 · 选择文风，百分比越高加分越多</view>
           <view wx:if="{{dialog.view.weaknessText}}" class="dlg__hint">{{dialog.view.weaknessText}}</view>
           <view
             class="dlg__opt"
@@ -185,7 +256,7 @@
             data-key="{{item.key}}"
             data-request="{{dialog.requestId}}" bindtap="pickManner"
           >
-            <text>{{item.name}} · 相性 {{item.affinityPct || item.affinity}}</text>
+            <text>{{item.name}} · 相性 {{item.affinityPct}}</text>
           </view>
         </block>
 
@@ -195,7 +266,7 @@
           <view wx:if="{{!dialog.dice.raw.length}}" class="dlg__confirm fh-btn fh-btn--primary" data-request="{{dialog.requestId}}" data-rev="{{dialog.dice.revision}}" bindtap="rollDice">免费掷首骰</view>
           <block wx:else>
             <view class="dlg__pips">
-              <text class="dlg__pip" wx:for="{{dialog.dice.pips}}" wx:key="index">{{item}}</text>
+              <text class="dlg__pip" wx:for="{{dialog.dice.faces}}" wx:key="index">{{item.pip}}</text>
             </view>
             <view wx:if="{{dialog.dice.fixed != null}}" class="dlg__score">固定发挥 {{dialog.dice.fixed}} 分</view>
             <view wx:else class="dlg__score">骰面 +{{dialog.dice.pct}}% · 追加使作品 +{{dialog.dice.extraPct}}%</view>
@@ -221,7 +292,7 @@
       <!-- 名胜：看文心候选 / 开启支线 / 领支线文心 / 查看进度 / 离开 -->
       <block wx:elif="{{dialog.key === 'scenic'}}">
         <view class="dlg__title">{{dialog.view.cellName}}</view>
-        <view class="dlg__scenario">到达名胜格，请选择要做的事：</view>
+        <view class="dlg__scenario">到了名胜，你打算怎么逛？</view>
         <view class="dlg__opt" data-action="draw" data-request="{{dialog.requestId}}" bindtap="pickScenicAction">
           <text>看文心候选 · 选定 1 枚花 {{dialog.view.cost}} 灵感</text>
           <text class="dlg__opt-desc">先看最多 3 枚再决定，不选不扣费。当前灵感 {{dialog.view.inspiration}}{{dialog.view.enough ? '' : '（不足）'}}</text>
@@ -266,7 +337,7 @@
         <template is="chapterEchoes" data="{{items:dialog.view.echoes}}"/>
         <view class="dlg__title">晋阶 · {{dialog.view.phaseName}}</view>
         <view wx:if="{{dialog.view.tactics.length}}" class="dlg__scenario">
-          <text wx:for="{{dialog.view.tactics}}" wx:key="index">{{item.text}}　</text>
+          <text wx:for="{{dialog.view.tactics}}" wx:key="text">{{item.text}}　</text>
         </view>
         <block wx:if="{{dialog.view.chapter}}">
           <view class="dlg__hint">选一句记入终局行卷（不影响属性与得分）</view>
@@ -289,7 +360,7 @@
         <template is="chapterEchoes" data="{{items:dialog.view.echoes}}"/>
         <view class="dlg__title">殿试开场</view>
         <view class="dlg__scenario">
-          <text wx:for="{{dialog.view.names}}" wx:key="index">{{item}}　</text>
+          <text wx:for="{{dialog.view.names}}" wx:key="*this">{{item}}　</text>
         </view>
         <block wx:if="{{dialog.view.chapter}}">
           <view class="dlg__hint">选一句记入终局行卷（不影响属性与得分）</view>
@@ -308,13 +379,18 @@
     </view>
   </view>
 
-  <scroll-view wx:if="{{summary}}" class="result" scroll-y>
+  <view wx:if="{{summary}}" class="result">
     <view class="result__head">
       <view class="result__title">{{summary.reasonText}}</view>
       <view class="result__grade" wx:if="{{summary.grade}}">{{summary.grade.name}}</view>
     </view>
 
     <view class="result__total">总分 {{summary.total}}</view>
+    <view class="fh-note">{{summary.comment}}</view>
+    <view class="fh-caption" wx:if="{{summary.tutorial}}">教学完成 · 未计入正式战绩</view>
+    <view wx:if="{{summary.mastery}}" class="fh-caption">{{summary.mastery}}</view>
+    <view wx:if="{{summary.unlocks}}" class="fh-note">解锁名篇 · {{summary.unlocks}}</view>
+    <view wx:if="{{scoreStatus}}" class="fh-note">{{scoreStatus}}</view>
     <view wx:if="{{summary.progressNotice}}" class="hud__warning">{{summary.progressNotice}}</view>
 
     <view wx:if="{{summary.highlight}}" class="story-echo">
@@ -330,12 +406,16 @@
     <block wx:if="{{summary.endScroll}}">
       <view class="result__epilogue">《{{summary.endScroll.title}}》</view>
       <view wx:for="{{summary.endScroll.lines}}" wx:key="id" class="result__epilogue">{{item.text}}</view>
+      <view class="fh-caption">{{summary.endScroll.endingLine}}</view>
       <view wx:for="{{summary.endScroll.imprints}}" wx:key="eventId" class="story-echo">
         <text class="story-echo__seal">{{item.mark}}</text>{{item.note}}
       </view>
     </block>
     <view wx:if="{{summary.narrativeEpilogue}}" class="result__epilogue">{{summary.narrativeEpilogue}}</view>
 
-    <view class="fh-btn result__back" bindtap="backToMenu">返回主菜单</view>
-  </scroll-view>
+    <view class="fh-pair result__back">
+      <view class="fh-btn" bindtap="backToMenu">返回主菜单</view>
+      <button class="fh-btn fh-btn--primary" open-type="share">邀好友试笔</button>
+    </view>
+  </view>
 </view>

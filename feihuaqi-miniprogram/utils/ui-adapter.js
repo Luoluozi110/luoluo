@@ -10,6 +10,7 @@
 //
 // 这份适配器同时被小程序页面和 Node 自检复用，因此不能引用 wx。
 
+import { journalView } from './journal.js';
 import { talentEffectText } from '../engine/talent-text.js';
 import { intentHint, weaknessHint } from '../engine/mech-hints.js';
 import { ATTR_NAMES, STYLE_NAMES, CREATIVE_KEYS } from '../engine/rules.js';
@@ -83,6 +84,7 @@ function projectBattle(session) {
   const mannerNames = session.mannerNames || {};
   const ctx = { styleNames: STYLE_NAMES, mannerNames, intentLocked: session.intentLocked };
   return {
+    practice: !!session.practice,
     label: session.label || '论战对决',
     topic: session.topic || '',
     themeName: session.themeName || '',
@@ -122,12 +124,12 @@ function projectBattle(session) {
 
 function projectTalentChoice(talent, list) {
   return {
-    incoming: talent ? { id: talent.id, name: talent.name, desc: talent.text || talent.desc || '' } : null,
+    incoming: talent ? { id: talent.id, name: talent.name, desc: talentEffectText(talent) } : null,
     owned: (list || []).map((t, i) => ({
       index: i,
       id: t.id,
       name: t.name,
-      desc: t.text || t.desc || '',
+      desc: talentEffectText(t),
     })),
   };
 }
@@ -207,7 +209,7 @@ function projectScenicTalent(candidates, meta) {
       index: i,
       id: t.id,
       name: t.name,
-      desc: t.text || t.desc || '',
+      desc: talentEffectText(t),
     })),
   };
 }
@@ -311,9 +313,12 @@ export function createUiAdapter(options = {}) {
       const pick = q.options && q.options[ans.index];
       const choice = q.type === 'choice';
       const feedback = choice && pick && pick.resultText;
+      const right = !choice && q.options?.[q.answer];
+      const correct = typeof right === 'string' ? right : right?.text;
       return request('quizResult', {
         title: ans.timedOut ? '已超时' : choice ? '已完成选择' : ok ? '答对了' : '答错了',
-        text: feedback || q.analysis || (ok ? '已完成本题' : '未能答对'),
+        text: [correct ? '参考答案 · ' + correct : '', feedback || q.analysis ||
+          (ans.timedOut ? '本题未作答' : choice ? '已记录你的选择' : ok ? '已完成考课' : '未能答对')].filter(Boolean).join('\n'),
       }, null, undefined);
     },
     showTalentGain: (t, meta) => emit('talentGain', { talent: t, meta }),
@@ -326,7 +331,7 @@ export function createUiAdapter(options = {}) {
     showSideQuestComplete: (route, state) => emit('sideQuestComplete', { route, state }),
     showSideQuestJournal: journal => request('journal', {
       title: journal.route.name,
-      text: journal.route.intro || '',
+      text: [journal.route.intro, ...journalView(journal).lines].filter(Boolean).join('\n'),
       options: [{ index:0, value:0, text:'继续前行' }],
     }, null, 0),
 

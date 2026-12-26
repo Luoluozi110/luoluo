@@ -1,59 +1,31 @@
-// 云函数调用封装
-// 统一处理：loading、错误提示、登录态失效重试、未开通云环境的静默降级。
-// 设计原则：云开发不可用时游戏本体必须照常可玩，所有云调用失败都不能阻断对局。
+// 留空使用当前 AppID 默认环境。配置多个环境时可显式填写对应的环境 ID。
+const ENV = '';
+let initialized = false;
 
-let envReady = false;
-let envChecked = false;
-
-function ensureEnv() {
-  if (envChecked) return envReady;
-  envChecked = true;
+export function ensureEnv() {
+  if (initialized) return true;
   try {
-    if (!wx.cloud) {
-      envReady = false;
-      return envReady;
-    }
-    wx.cloud.init({ traceUser: true });
-    envReady = true;
-  } catch (err) {
-    console.warn('[cloud] init failed, fallback to offline mode', err);
-    envReady = false;
-  }
-  return envReady;
+    if (!wx.cloud?.init || !wx.cloud.callFunction) return false;
+    wx.cloud.init(ENV ? { env: ENV } : {});
+    initialized = true;
+    return true;
+  } catch (_) { return false; }
 }
 
-function call(name, data, options) {
-  const opts = options || {};
-  if (!ensureEnv()) {
-    return Promise.reject({ code: 'NO_CLOUD_ENV', message: '云环境未初始化' });
-  }
-  if (opts.loading) {
-    wx.showLoading({ title: opts.loading, mask: true });
-  }
-  return wx.cloud
-    .callFunction({ name, data: data || {} })
-    .then((res) => {
-      const body = res && res.result ? res.result : {};
-      if (body && body.code && body.code !== 0) {
-        return Promise.reject(body);
-      }
-      return body;
-    })
-    .catch((err) => {
-      console.error('[cloud] call failed', name, err);
-      return Promise.reject(err);
-    })
-    .finally(() => {
-      if (opts.loading) wx.hideLoading();
-    });
+export async function call(name, data = {}, { timeout = 10000 } = {}) {
+  if (!ensureEnv()) throw { code:'NO_CLOUD_ENV' };
+  let timer;
+  try {
+    const res = await Promise.race([
+      wx.cloud.callFunction({ name, data }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject({code:'TIMEOUT'}), timeout); }),
+    ]);
+    if (!res?.result || res.result.code !== 0) throw res?.result || { code:'INVALID_RESPONSE' };
+    return res.result;
+  } finally { clearTimeout(timer); }
 }
 
-function silent(name, data) {
-  return call(name, data).catch((err) => {
-    // 静默通道：失败不上报给用户，用于埋点与分数补交
-    console.warn('[cloud] silent call ignored', name, err);
-    return null;
-  });
+export async function silent(name, data) {
+  try { return await call(name, data); }
+  catch (_) { return null; }
 }
-
-export { call, silent, ensureEnv };

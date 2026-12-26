@@ -1,5 +1,5 @@
 {
   "navigationBarTitleText": "对局",
-  "disableScroll": true,
+  "disableScroll": false,
   "usingComponents": {}
 }

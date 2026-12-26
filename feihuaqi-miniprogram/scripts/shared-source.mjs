@@ -33,7 +33,6 @@ export const MAIN_PKG = [
   'inspiration',
   'affinity',
   'sky',
-  'leaderboard',
   'album',
   'sidequests',
   'sidequest-npcs',

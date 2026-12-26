@@ -11,7 +11,7 @@
 // 未接管的选择停止本次推进，保留上一个安全存档。
 
 import {
-  startGame,
+  startGame, getSchool,
   resumeGame,
   clearSavedRun,
   saveCurrentRun,
@@ -20,7 +20,11 @@ import {
   projectSummary,
 } from '../../utils/engine-runtime.js';
 import { getLoadoutCards } from '../../utils/album-state.js';
-import { silent } from '../../utils/cloud.js';
+import { resultPayload } from '../../utils/ranking.js';
+import { studyView, studyAction } from '../../utils/study.js';
+import { home, decodeParam, confirmAction } from '../../utils/navigation.js';
+import { createPracticeSession, canInvitePractice } from '../../engine/battle-practice.js';
+import { loadRun, RUN_SAVE_KEY, RUN_SAVE_MANUAL_KEY } from '../../engine/save.js';
 import storage from '../../utils/storage.js';
 import { talentEffectText } from '../../engine/talent-text.js';
 import { createFeedback } from '../../utils/feedback.js';
@@ -67,9 +71,13 @@ Page({
     sfxMuted: false,
     talents: null,
     saveWarning: '',
+    failed: false, study:null, selectedMove:null, didRoll:0,
+    offerPractice:false, scoreStatus:'', fatal:'',
   },
 
-  onLoad(query) {
+  onLoad(query = {}) {
+    this.tutorial = query.tutorial === '1';
+    this.resumeSlot = !this.tutorial && [RUN_SAVE_KEY, RUN_SAVE_MANUAL_KEY].includes(query.slot) ? query.slot : undefined;
     this.feedback=createFeedback(wx,storage);
     this.setData({sfxMuted:this.feedback.muted()});
     this.pendingToast = '';
@@ -84,45 +92,76 @@ Page({
     const wantContinue = !!(query && query.mode === 'continue');
 
     if (wantContinue) {
-      const resumed = resumeGame({ sink });
+      const resumed = resumeGame({ sink, tutorial:this.tutorial, slot:this.resumeSlot });
       if (resumed.ok) {
         this.attachGame(resumed.game);
-        this.setData({ vm: project(resumed.game), resumed: true });
+        this.setData({ vm:project(resumed.game), resumed:true,
+          offerPractice:canInvitePractice(resumed.game), toast:(resumed.warnings || []).join(' · '),
+          loadoutNames:resumed.game.cfg.album.filter(c => resumed.game.s.loadout.includes(c.id)).map(c => c.name) });
         wx.showToast({ title: `已续读第 ${resumed.turn} 回合`, icon: 'none' });
         return;
       }
       // 续读失败时保留原档，绝不悄悄新开一局覆盖它。
-      wx.showToast({ title: resumed.error || '存档无法读取', icon: 'none' });
-      wx.navigateBack();
+      this.setData({fatal:resumed.error || '存档无法读取，已保留原进度'});
       return;
     }
 
-    const schoolId = query && query.schoolId ? decodeURIComponent(query.schoolId) : '';
-    const playerName =
-      (query && query.name ? decodeURIComponent(query.name) : '') || storage.getItem('playerName') || '';
-
-    // 装配的名篇从存档读取（loadout 页写入 store.loadout），
-    // 引擎要求的是 card 对象而非 id，由 album-state 做映射。
+    const schoolId = decodeParam(query.schoolId);
+    if (!getSchool(schoolId)) {
+      this.setData({fatal:'请先从主菜单选择流派。'});
+      return;
+    }
+    const playerName = this.tutorial ? '' : decodeParam(query.name);
     let loadout = [];
     try {
-      loadout = getLoadoutCards();
+      if (!this.tutorial) loadout = getLoadoutCards();
     } catch (err) {
       console.warn('[game] 读取名篇装配失败，以空装配开局', err);
     }
 
     try {
-      const { game } = startGame({ schoolId, playerName, loadout, sink });
+      const { game } = startGame({ schoolId, playerName, loadout, sink, tutorial:this.tutorial });
       this.attachGame(game);
       this.persistRun();
       this.setData({ vm: project(game), loadoutNames: loadout.map((c) => c.name) });
     } catch (err) {
       console.error('[game] 开局失败', err);
-      wx.showToast({ title: '开局失败', icon: 'none' });
+      this.setData({fatal:'开局失败，请返回主菜单重试。'});
     }
   },
 
-  onShow() { this.feedback?.show(); },
-  onHide() { this.feedback?.hide(); },
+  onShow() {
+    this.hidden = false;
+    this.feedback?.show();
+    this.resumeClock();
+  },
+  onHide() {
+    this.hidden = true;
+    this.feedback?.hide();
+    this.pauseClock();
+  },
+
+  pauseClock() {
+    clearTimeout(this.timer);
+    this.timer = null;
+    if (this.deadline) this.remaining = Math.max(0, this.deadline - Date.now());
+    this.deadline = 0;
+  },
+  resumeClock() {
+    const d = this.data.dialog;
+    if (this.hidden || this.disposed || this.timer || d?.key !== 'quiz' || !d.view.seconds || this.tutorial) return;
+    const id = d.requestId;
+    this.deadline = Date.now() + this.remaining;
+    const tick = () => {
+      if (this.hidden || this.disposed || this.data.dialog?.requestId !== id) return;
+      const left = Math.max(0, this.deadline - Date.now());
+      if (!left) return this.resolveDialog({index:-1,timedOut:true});
+      const seconds = Math.ceil(left / 1000);
+      if (this.data.dialog.left !== seconds) this.setData({'dialog.left':seconds});
+      this.timer = setTimeout(tick, Math.min(1000,left));
+    };
+    tick();
+  },
 
   toggleSfx() {
     if (!this.feedback) return;
@@ -131,8 +170,90 @@ Page({
     if (!sfxMuted) this.feedback.play('move');
   },
 
+  free() {
+    return !!(this.game && !this.game.s.over && !this.disposed && !this.hidden && !this.data.busy &&
+      !this.data.dialog && !this.data.talents && !this.data.failed);
+  },
+
+  saveManual() {
+    if (!this.free() || this.tutorial) return;
+    const save = () => {
+      if (!this.free()) return;
+      const result = saveCurrentRun(this.game, RUN_SAVE_MANUAL_KEY);
+      const title = result.where === 'local' ? '手动进度已保存' :
+        result.ok ? '仅本次运行可用，退出后可能丢失' : '存档失败，请检查可用空间';
+      wx.showToast({title,icon:'none'});
+    };
+    if (loadRun(RUN_SAVE_MANUAL_KEY)) confirmAction('替换手动存档？','将保留当前完整回合，覆盖原来的手动进度。','保存',save);
+    else save();
+  },
+
+  selectMove(e) {
+    if (!this.free() || this.data.study) return;
+    const choice = this.data.vm.route?.choices.find(x => x.steps === Number(e.currentTarget.dataset.steps));
+    if (choice) this.setData({selectedMove:choice});
+  },
+  lockMove() {
+    const {selectedMove, vm} = this.data;
+    if (!this.free() || this.data.study || !selectedMove || !vm.moveCost || vm.route?.planned != null) return;
+    if (!this.game.planMoveDice(selectedMove.steps)) {
+      return wx.showToast({title:'灵感不足，无法定策',icon:'none'});
+    }
+    this.flush();
+  },
+  openJournal() {
+    if (!this.free() || !this.data.vm.journal) return;
+    const journal = this.data.vm.journal;
+    wx.navigateTo({ url:'/pkg-side/pages/sidequest/sidequest',
+      success:res => res.eventChannel?.emit('journal',journal),
+      fail:() => wx.showToast({title:'手记加载失败，请稍后重试',icon:'none'}) });
+  },
+  openStudy() {
+    if (!this.free()) return;
+    this.setData({study:studyView(this.game)});
+  },
+  closeStudy() { this.setData({study:null}); },
+  studyTap(e) {
+    if (!this.free() || !this.data.study) return;
+    const {type,key} = e.currentTarget.dataset;
+    if (Date.now() - (this.lastStudy || 0) < 260) return;
+    this.lastStudy = Date.now();
+    const message = studyAction(this.game,type,key);
+    if (message) wx.showToast({title:message,icon:'none'});
+    this.setData({vm:project(this.game),study:studyView(this.game)});
+  },
+  async convertTalent() {
+    if (!this.free() || !this.data.study?.conversion?.available) return;
+    this.setData({study:null,busy:true});
+    // 扣费与选取构成一次事务。中途离页仍从扣费前的完整存档恢复。
+    this.converting = true;
+    try {
+      const result = await this.game.attemptSchoolTalentConversion();
+      this.converting = false;
+      if (this.disposed) return;
+      if (result.reason) this.pendingToast = result.reason;
+      this.flush();
+    } catch (err) { this.converting = false; this.turnFailed(err); }
+  },
+  async practice() {
+    if (!this.tutorial || !this.free() || this.data.study) return;
+    const session = createPracticeSession(this.game);
+    if (!session) return;
+    this.setData({busy:true,offerPractice:false});
+    try {
+      await this.game.ui.runBattle(session);
+      if (this.disposed) return;
+      this.game.s.tutorialState.practiceOffered = true;
+      this.pendingToast = '试笔结束，回合与灵感保持不变';
+      this.flush();
+    } catch (err) { this.turnFailed(err); }
+  },
+  leavePractice(e) {
+    if (this.matchesDialog(e) && this.raw?.practice) this.resolveDialog(null);
+  },
+
   openTalents() {
-    if (!this.game || this.data.busy || this.data.dialog || this.data.failed || this.game.s.over) return;
+    if (!this.free() || this.data.study) return;
     const s=this.game.s;
     const talents=[...s.passive,...s.active].map(t=>{
       const q=this.game.talentUpgradeQuote(t.id);
@@ -159,20 +280,22 @@ Page({
   attachGame(game) {
     this.game = game;
     game.onForceSave = () => {
-      if (this.game === game && !game.turnInProgress) this.persistRun();
+      if (this.game === game && !game.turnInProgress && !this.converting) this.persistRun();
     };
   },
 
   persistRun() {
-    if (this.disposed || !this.game || this.game.s.over) return;
+    if (this.disposed || this.converting || !this.game || this.game.s.over) return;
     const r = saveCurrentRun(this.game);
     if (r.reason === 'pending-turn') return;
+    if (r.ok) this.resumeSlot = this.tutorial ? undefined : RUN_SAVE_KEY;
     const saveWarning = !r.ok ? '进度未保存，已保留上一个存档点'
       : r.where !== 'local' ? '存储空间不足或不可用，退出小程序可能丢失本次进度' : '';
     if (saveWarning !== this.data.saveWarning) this.setData({saveWarning});
   },
 
   onUnload() {
+    this.pauseClock();
     this.feedback?.dispose();
     this.disposed = true;
     this.pendingResolve = null;
@@ -191,6 +314,7 @@ Page({
    */
   onEngineEvent(evt) {
     if (evt.type === 'request') return this.onRequest(evt);
+    if (evt.type === 'dice') this.lastRoll = evt.value;
     if (evt.type === 'highlight') this.feedback?.play('move');
     if (evt.type === 'talentGain') this.feedback?.play('talent');
     if (evt.type === 'result') {
@@ -198,7 +322,7 @@ Page({
       this.setData({ summary: projectSummary(evt.summary), dialog: null, resumed: false });
       if (!evt.summary.alreadySettled && !evt.summary.tutorialRun) this.submitScore(evt.summary);
       // 对局已结束，自动存档不再有续玩价值；留着反而会让「继续游戏」指向一局终局
-      clearSavedRun();
+      clearSavedRun(this.tutorial, this.game?.s.runId);
     } else if (evt.type === 'toast') {
       if (evt.text) this.pendingToast = evt.text;
     }
@@ -228,7 +352,12 @@ Page({
     };
     const echo = evt.view?.echoes?.find(item=>item.prop);
     if (echo) this.feedback?.play(['empty_rest','leaf'].includes(echo.prop)?'paper':'brush');
+    if (evt.key === 'quiz' && !this.tutorial && evt.view.seconds) {
+      dialog.left = evt.view.seconds;
+      this.remaining = dialog.left * 1000;
+    }
     this.setData({ dialog });
+    this.resumeClock();
     return true;
   },
 
@@ -317,6 +446,7 @@ Page({
   resolveDialog(value) {
     const fn = this.pendingResolve;
     if (!fn || this.disposed) return;
+    this.pauseClock();
     if (this.battleOut) this.feedback?.cancel();
     this.pendingResolve = null;
     this.raw = null;
@@ -378,7 +508,8 @@ Page({
     const dice = this.raw.dice[command](rev);
     if (!dice) return;
     if (command === 'append') this.lastExtra = Date.now();
-    this.setData({ 'dialog.dice': dice });
+    const faces = dice.pips.map((pip,index) => ({pip,index}));
+    this.setData({ 'dialog.dice': {...dice,faces} });
   },
 
   rollDice(e) { this.applyDice(e, 'first'); },
@@ -411,7 +542,7 @@ Page({
   /* ---------------- 回合推进 ---------------- */
 
   nextTurn() {
-    if (this.data.talents || this.data.failed || this.data.busy || !this.game || this.data.dialog) return Promise.resolve();
+    if (!this.free() || this.data.study) return Promise.resolve();
     if (this.game.s && this.game.s.over) return Promise.resolve();
     this.setData({ busy: true });
     return playTurn(this.game).then(() => this.flush(), err => this.turnFailed(err));
@@ -426,27 +557,30 @@ Page({
 
   retryTurn() {
     if (!this.data.failed || this.disposed) return;
-    const resumed = resumeGame({ sink: evt => !this.disposed && this.onEngineEvent(evt) });
+    const resumed = resumeGame({ tutorial:this.tutorial, slot:this.resumeSlot, sink: evt => !this.disposed && this.onEngineEvent(evt) });
     if (!resumed.ok) {
       wx.showToast({title:resumed.error || '请返回菜单重试', icon:'none'});
       return;
     }
     this.game.ui.dispose();
+    this.pendingResolve = null;
+    this.raw = null;
+    this.pendingToast = '';
     this.attachGame(resumed.game);
     this.setData({failed:false, vm:project(this.game)});
   },
 
   // 自动行棋只跳过没有选择的回合。遇到任何决策均由玩家接管。
   async autoRun() {
-    if (this.data.talents || this.data.running || this.data.busy || this.data.dialog || !this.game || this.data.failed) return;
+    if (!this.free() || this.data.study || this.data.running) return;
     this.setData({ running:true, busy:true });
     try {
-      for (let turns = 0; this.game && !this.game.s.over && turns < AUTO_MAX_TURNS; turns++) {
+      for (let turns = 0; !this.hidden && this.game && !this.game.s.over && turns < AUTO_MAX_TURNS; turns++) {
         const decisions = this.requestsSeen || 0;
         await playTurn(this.game);
         if (!this.game) return;
         if (!this.game.s.over) this.persistRun();
-        if ((this.requestsSeen || 0) !== decisions) break;
+        if ((this.requestsSeen || 0) !== decisions || canInvitePractice(this.game)) break;
         await sleep(0);
       }
       if (!this.game) return;
@@ -460,28 +594,32 @@ Page({
     this.setData({
       vm: project(this.game),
       busy: false,
+      selectedMove:null, didRoll:this.lastRoll || 0, offerPractice:canInvitePractice(this.game),
       toast: this.pendingToast,
     });
     this.pendingToast = '';
     if (!this.data.running) this.persistRun();
   },
 
-  submitScore(summary) {
-    if (!summary) return;
+  async submitScore(summary) {
     const app = getApp();
-    silent('submitScore', {
-      score: Number(summary.total) || 0,
-      grade: (summary.grade && summary.grade.id) || '',
-      rounds: Number(summary.state && summary.state.turn) || 0,
-      channel: app && app.globalData ? app.globalData.channel : 'direct',
-    });
+    if (!app.globalData.online) return;
+    const payload = resultPayload(summary,app.globalData.channel);
+    if (!payload) return this.setData({scoreStatus:'本局未达到上榜条件，仅保留本机战绩'});
+    this.setData({scoreStatus:'正在提交文榜…'});
+    if (!app.globalData.openid) await app.connect();
+    if (this.disposed) return;
+    const status = await app.submitBest(payload);
+    const messages = {sent:'已提交文榜',pending:'成绩已暂存，联网后重试',rejected:'本局未通过文榜校验'};
+    if (!this.disposed) this.setData({scoreStatus:messages[status] || '文榜离线，仅保留本机战绩'});
   },
 
-  backToMenu() {
-    wx.navigateBack();
-  },
+  backToMenu: home,
 
   onShareAppMessage() {
+    if (this.data.summary && !this.tutorial) {
+      return {title:'我的文心棋行卷得了 ' + this.data.summary.total + ' 分，来试一局',path:'/pages/index/index?ch=score_share'};
+    }
     const turn = this.data.vm ? this.data.vm.turn : 0;
     return {
       title: `我在文心棋走到第 ${turn} 回合，来比一比`,

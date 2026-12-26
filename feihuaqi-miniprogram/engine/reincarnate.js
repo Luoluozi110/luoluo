@@ -1,3 +1,4 @@
+import { engineStorage as localStorage } from '../utils/storage.js';
 /** 照我传灯·跨局传承存储。独立于 Game 生命周期，支持 Web Storage 与无头测试内存兜底。 */
 import { ATTR_KEYS } from './rules.js';
 import { NUMERIC_VERSION, legacyTenthsToV2 } from './numeric.js';

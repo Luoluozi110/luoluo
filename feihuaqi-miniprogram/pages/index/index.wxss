@@ -1,46 +1,23 @@
-.menu {
-  min-height: 100vh;
-  padding: 80rpx 48rpx;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
+.menu { padding-top: 0; }
+.cover { position: relative; height: 39vh; min-height: 176px; max-height: 340px; margin: 0 -10px; overflow:hidden; }
+.sun { position:absolute; width:140px; height:140px; border-radius:50%; background:#ead1ad; opacity:.64; right:18%; top:9%; }
+.academy { position:absolute; right:0; bottom:2%; width:77%; height:95%; }
+.cover__type { position:absolute; top:9%; left:5%; display:flex; align-items:flex-end; gap:6px; }
+.cover__name { width:1em; font-family:"STKaiti", "KaiTi", "Songti SC", serif; font-size:46px; font-weight:700; line-height:1.13; color:#173f37; }
+.seal { width:21px; color:#fff7db; background:var(--fh-seal); border-radius:4px; font: 13px/1.1 serif; padding:5px 4px; }
+.cover__verse { position:absolute; left:5%; bottom:4%; font: 14px/1.6 "Songti SC", serif; letter-spacing:1px; text-shadow:0 0 4px var(--fh-paper); }
+.stats { font-size:14px; margin:4px 0 14px; color:var(--fh-ink-soft); border-top:1px solid var(--fh-line); padding-top:10px; }
+.resume { justify-content: space-between; margin-bottom: 10px; padding: 10px 16px; }
+.resume__meta { font-weight:400; font-size:14px; }
+.directory { display:grid; grid-template-columns:1fr 1fr; margin-top:16px; border-top:1px solid var(--fh-line); border-bottom:1px solid var(--fh-line); padding:6px 0; }
+.entry { display:flex; gap:10px; min-height:54px; align-items:center; padding-left: 8%; font-size:16px; }
+.entry:active { color:var(--fh-seal); }
+.glyph { color:var(--fh-jade); border:1px solid #879a87; font: 17px/26px "Songti SC",serif; width:26px; text-align:center; border-radius: 8px 2px; }
+.footer { margin-top:6px; }
+@media(max-height: 570px) {
+  .cover__name { font-size: 35px; }
+  .cover__verse { font-size:13px; bottom:1%; }
+  .entry { min-height:46px; }
+  .directory { margin-top: 10px; }
 }
-
-.menu__title {
-  font-size: 64rpx;
-  font-weight: 500;
-  letter-spacing: 8rpx;
-  color: var(--fh-seal);
-}
-
-.menu__sub {
-  margin-top: 12rpx;
-  font-size: 26rpx;
-  color: var(--fh-ink-soft);
-}
-
-.menu__group {
-  margin-top: 72rpx;
-  display: flex;
-  flex-direction: column;
-  gap: 20rpx;
-}
-
-.menu__links {
-  margin-top: 48rpx;
-  display: flex;
-  gap: 32rpx;
-}
-
-.menu__link {
-  font-size: 26rpx;
-  color: var(--fh-ink-soft);
-  text-decoration: underline;
-}
-
-.menu__hint {
-  margin-top: auto;
-  padding-top: 32rpx;
-  font-size: 24rpx;
-  color: var(--fh-ink-soft);
-}
+@media(min-width: 530px) { .cover__name { font-size:62px; } }

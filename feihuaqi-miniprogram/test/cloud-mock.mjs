@@ -57,7 +57,7 @@ export function createMockCloud() {
     constructor(name) {
       this.name = name;
       this._where = null;
-      this._order = null;
+      this._order = [];
       this._skip = 0;
       this._limit = 100;
     }
@@ -79,7 +79,7 @@ export function createMockCloud() {
 
     orderBy(field, dir) {
       const q = this._clone();
-      q._order = { field, dir };
+      q._order = [...this._order, {field,dir}];
       return q;
     }
 
@@ -97,8 +97,7 @@ export function createMockCloud() {
 
     _rows() {
       let rows = getColl(this.name).filter((d) => matches(d, this._where));
-      if (this._order) {
-        const { field, dir } = this._order;
+      for (const {field, dir} of [...this._order].reverse()) {
         rows = rows.slice().sort((a, b) => {
           const x = a[field];
           const y = b[field];
@@ -132,6 +131,7 @@ export function createMockCloud() {
       return {
         get: async () => {
           const found = getColl(this.name).find((d) => d._id === id || d._id === String(id));
+          if (!found && db.throwOnNotFound === false) return {data:null};
           if (!found) throw Object.assign(new Error('document does not exist'), { errCode: -502004 });
           return { data: { ...found } };
         },
@@ -157,7 +157,22 @@ export function createMockCloud() {
     }
   }
 
+  let pending = Promise.resolve();
   const db = {
+    // 串行执行，并在事务失败时还原所有集合。真实 SDK 还负责冲突重试。
+    runTransaction(fn) {
+      const task = pending.then(async () => {
+        const snapshot = structuredClone(collections);
+        try { return await fn(db); }
+        catch (err) {
+          collections.clear();
+          for (const [key,value] of snapshot) collections.set(key,value);
+          throw err;
+        }
+      });
+      pending = task.catch(() => {});
+      return task;
+    },
     collection: (name) => new Query(name),
     command: cmd,
     createCollection: async (name) => {
@@ -174,7 +189,7 @@ export function createMockCloud() {
   const mockSdk = {
     DYNAMIC_CURRENT_ENV: 'mock-env',
     init: () => {},
-    database: () => db,
+    database: (options = {}) => Object.assign(db,options),
     getWXContext: () => ({ OPENID: currentOpenid }),
     __db: db,
     __collections: collections,

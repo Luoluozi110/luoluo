@@ -29,6 +29,7 @@ test('小程序入口、各页面及绑定的事件处理器能在离线宿主�
   assert.equal(typeof call, 'function');
   assert.equal(typeof silent, 'function');
   assert.equal(ensureEnv(), false);
+  const {engineStorage:localStorage} = await import('../utils/storage.js');
   localStorage.setItem('entry_test', 'ready');
   assert.equal(data.get('fhq_entry_test'), 'ready');
   assert.equal(localStorage.getItem('entry_test'), 'ready');

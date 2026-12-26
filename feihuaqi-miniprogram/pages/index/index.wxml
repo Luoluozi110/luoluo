@@ -1,21 +1,33 @@
-<view class="menu">
-  <view class="menu__title">文心棋</view>
-  <view class="menu__sub">{{greeting}}</view>
-
-  <view class="menu__group">
-    <view class="fh-btn fh-btn--primary" bindtap="startGame">开始新对局</view>
-    <view class="fh-btn {{hasRun ? '' : 'fh-btn--disabled'}}" bindtap="continueGame">
-      继续上局
+<view class="fh-page menu">
+  <view class="cover">
+    <view class="sun"></view>
+    <image class="academy" src="/assets/academy.webp" mode="aspectFit" webp="{{true}}" aria-hidden="true" />
+    <view class="cover__type">
+      <view class="cover__name">文心棋</view>
+      <view class="seal">行卷</view>
     </view>
-    <view class="fh-btn" data-key="tutorial" bindtap="openSub">入门指引</view>
-    <view class="fh-btn" data-key="settings" bindtap="openSub">设置</view>
-    <view class="fh-btn" bindtap="openRank">排行榜</view>
+    <view class="cover__verse">行棋问道，落笔成章</view>
   </view>
-
-  <view class="menu__links">
-    <text class="menu__link" data-key="codex" bindtap="openSub">传世名篇</text>
-    <text class="menu__link" data-key="album" bindtap="openSub">图鉴阁</text>
+  <view class="fh-row stats">
+    <text>已成卷 {{games}} 局</text><text>{{best ? '最高 ' + best + ' 分' : greeting}}</text>
   </view>
-
-  <view class="menu__hint" wx:if="{{!cloudReady}}">当前为离线模式，榜单与云存档暂不可用</view>
+  <view wx:for="{{slots}}" wx:key="manual" class="fh-btn resume {{!index ? 'fh-btn--jade' : ''}}" data-index="{{index}}" bindtap="continueGame" role="button">
+    <text>继续{{item.manual ? '手动存档' : '上局'}}</text>
+    <text class="resume__meta">{{item.school}} · 第 {{item.turn}} 回合 ›</text>
+  </view>
+  <view class="fh-pair">
+    <view class="fh-btn fh-btn--primary" bindtap="startGame" role="button">{{slots.length ? '另开新局' : '开始新对局'}}</view>
+    <view class="fh-btn" data-key="tutorial" bindtap="openSub" role="button">入门指引 · 试笔</view>
+  </view>
+  <view class="directory">
+    <view class="entry" bindtap="openSub" data-key="codex" role="button"><text class="glyph">篇</text>传世名篇</view>
+    <view class="entry" bindtap="openSub" data-key="album" role="button"><text class="glyph">鉴</text>图鉴阁</view>
+    <view class="entry" bindtap="openSub" data-key="sidequest" role="button"><text class="glyph">游</text>名胜行记</view>
+    <view class="entry" bindtap="openSub" data-key="rank" role="button"><text class="glyph">榜</text>排行榜</view>
+  </view>
+  <view class="fh-row footer">
+    <view class="fh-note">{{cloudText}}</view>
+    <view class="fh-link" data-key="settings" bindtap="openSub" role="button">设置与存档</view>
+  </view>
+  <view wx:if="{{updateReady}}" class="fh-btn" bindtap="update">新版本已就绪 · 重启更新</view>
 </view>

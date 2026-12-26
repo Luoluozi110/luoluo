@@ -1,3 +1,4 @@
+import { engineStorage as localStorage } from '../utils/storage.js';
 // 对局以外的进度同样可能遇到隐私模式、空间不足和宿主静默写入失败。
 // 保留当前会话的最新副本，恢复写入后再释放。
 export function progressStore(key, normalize) {

@@ -1,3 +1,4 @@
+import { engineStorage as localStorage } from '../utils/storage.js';
 /**
  * save.js —— 对局「随时存档 / 读档」序列化层（v2）。
  * 仅负责把 Game 的运行时状态（this.s）与 localStorage 互转；
@@ -30,7 +31,7 @@ export const SAVE_WARN_BYTES = 3 * 1024 * 1024;              // 体积预警阈�
 export function archiveLegacyRunSlots({ tutorial = false } = {}) {
   for (const name of ['localStorage', 'sessionStorage']) {
     let storage;
-    try { storage = globalThis[name]; } catch (_) { continue; }
+    try { storage = name === 'localStorage' ? localStorage : null; } catch (_) { continue; }
     if (!storage) continue;
     for (const key of tutorial ? [RUN_SAVE_TUTORIAL_KEY] : [RUN_SAVE_KEY, RUN_SAVE_MANUAL_KEY, RUN_SAVE_TUTORIAL_KEY]) {
       const raw = storage.getItem(key);
