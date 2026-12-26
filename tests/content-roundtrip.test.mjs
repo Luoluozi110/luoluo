@@ -90,3 +90,23 @@ test('支线人物的机制比例和主线一样只换算一次',()=>{
   const cfg=normalizeConfig(raw);
   assert.equal(Object.values(Object.values(cfg['sidequest-npcs'].routes)[0].npcs)[0].mech.intentBias,.03);
 });
+
+test('普通文心与支线可分别覆盖，跨池引用依照当前工程检查，错误补丁不污染任何输入',async()=>{
+  const raw=project(),base=await local();
+  const header={_type:raw._type,numericVersion:raw.numericVersion};
+  const a={...header,talents:raw.talents,synergies:raw.synergies,'talent-upgrade':raw['talent-upgrade']};
+  const b={...header,'sidequest-talents':raw['sidequest-talents'],synergies:raw.synergies};
+  const pristine=JSON.stringify([a,b]);
+  const current=merge(merge(base,a),b);
+  assert.ok(current.talentById.has('T041'));
+  assert.ok(current.talentById.has('T028'));
+  const bad=structuredClone(a);
+  bad.synergies[0].members[0]='T_MISSING';
+  assert.throws(()=>merge(current,bad),/T_MISSING/);
+  assert.throws(()=>merge(current,{...a,'sidequest-talents':null}),/sidequest-talents|T041/);
+  const noSide=structuredClone(b);
+  noSide['sidequest-talents'].talents=[];
+  assert.throws(()=>merge(current,noSide),/T041/);
+  assert.equal(JSON.stringify([a,b]),pristine);
+  assert.ok(current.talentById.has('T041'));
+});

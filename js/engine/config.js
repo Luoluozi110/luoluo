@@ -136,7 +136,15 @@ export function applyProjectOverride(baseCfg, project, options = {}) {
   if (baseNumericVersion !== projectNumericVersion) {
     throw new Error(`数值版本不匹配（游戏 ${baseNumericVersion} / 工程 ${projectNumericVersion}），请使用同版本编辑器工程。`);
   }
-  CONTRACT.assertProject({ ...project, numericVersion: baseNumericVersion }, { requireComplete: false, requireType: !!options.requireType });
+  // 普通池与支线池共用文心编号。补丁只替换其中一池时，校验引用也要看到保留的那一池。
+  // 使用本次合并前的原始配置，避免把已归一化的数值或镜像文心重新写入工程。
+  const validation = { ...project, numericVersion: baseNumericVersion };
+  if ('talents' in project || 'sidequest-talents' in project) {
+    for (const key of ['talents', 'sidequest-talents']) {
+      if (!(key in project) && source[key] != null) validation[key] = source[key];
+    }
+  }
+  CONTRACT.assertProject(validation, { requireComplete: false, requireType: !!options.requireType });
   for (const key of CONTENT_KEYS) {
     if (project[key] != null) next[key] = project[key];
   }
