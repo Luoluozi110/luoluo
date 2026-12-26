@@ -39,6 +39,14 @@ await withBrowser(visit => matrix(visit, async (page, shot) => {
     return pairs;
   });
   assert.deepEqual(overlaps, [], '控件重叠 ' + JSON.stringify(overlaps));
+  await hit(page, '.route-summary');
+  assert.equal(await page.locator('[data-steps]').count(),6);
+  await hit(page,'[data-steps="6"]');
+  assert.match(await page.innerText('.route-detail'),/经义堂/);
+  await shot('route');
+  await hit(page,'[data-steps="1"]');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getAttribute('.route-summary','aria-expanded'),'false');
   await hit(page, 'button#ob-badge');
   await page.click('.ob-confirm [data-cancel]');
   await page.locator('#ob-badge').press('Enter');

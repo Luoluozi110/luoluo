@@ -1,4 +1,5 @@
 /** board.js —— 镜头可切换棋盘渲染、棋子移动、掷骰、飘字 */
+import { routePreview } from '../engine/route-preview.js';
 import { glyph, cellGlyphKey, FAR_HILLS, ensureDefs } from './svg.js?v=20260831firstrun1';
 import { getBudget } from './quality.js';
 import { play } from './audio.js';
@@ -731,18 +732,10 @@ export class BoardView {
 
   /** 掷骰前提示 1–6 落点光圈 */
   hintRange(state) {
-    this.cellEls.forEach(e => e.classList.remove('hint'));
-    const ring = this.cfg.board.layout === 'concentric_spiral' ? this.cfg.board.routeSize : this.cfg.board.ringSize;
-    const current = this.cfg.board.layout === 'concentric_spiral'
-      ? (Number(state.routeIndex) || 0)
-      : (Number(state.pos) || 0);
-    for (let i = 1; i <= 6; i++) {
-      const routeIndex = Math.min(current + i, Math.max(0, ring - 1));
-      const id = this.cfg.board.layout === 'concentric_spiral'
-        ? this.routeCellId(routeIndex)
-        : routeIndex % ring;
-      const el = this.cellEls.get(id);
-      if (el) el.classList.add('hint');
+    this.clearHint();
+    const route = routePreview(this.cfg.board, state);
+    for (const choice of route?.choices || []) {
+      if (choice.cellId != null) this.cellEls.get(choice.cellId)?.classList.add('hint');
     }
   }
   clearHint() { this.cellEls.forEach(e => e.classList.remove('hint')); }

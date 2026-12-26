@@ -676,7 +676,6 @@ async function startGame(schoolId, loadout, playerName, opts = {}) {
   setTension(0);
   setStage(stageFromProgress(game.progress())); // 按当前科考阶段移调（宫→商→角→徵→羽）
   autoSaveRun(game, true); // 开局即存（跳过防抖），关闭后可从「继续上局」恢复
-  hud.toast('手机端可拖动棋盘平移、双指缩放；随时点右上角菜单存档');
   enableRoll();
 }
 
@@ -814,11 +813,14 @@ async function onRoll() {
 
 /** 布局谋篇：玩家主动点击 HUD 的「布局谋篇」按钮时触发（非阻塞）。
  *  打开定策弹窗，定策值写入 game.s.plannedMoveDice，于下一次掷骰时生效。 */
-function onPlan() {
+async function onPlan() {
   if (!game || game.s.over || rolling) return;
   if (!game.s.active.some(t => (t.effect || {}).type === 'planned_dice')) return;
   if (game.s.plannedMoveDice != null) return;
-  modals.showPlannedMovePrompt(game);
+  if (await modals.showPlannedMovePrompt(game)) {
+    board.hintRange(game.s);
+    game.onForceSave?.();
+  }
 }
 
 /** 三功修习：集中管理心得、研修位与稿本，避免每场战后连续弹窗。 */

@@ -1,4 +1,5 @@
 /** hud.js —— 六维雷达面板、毛笔灵感条、文心栏、天象角标、战报、toast */
+import { RoutePreview } from './route-preview.js';
 import { ATTR_KEYS, ATTR_NAMES, CREATIVE_KEYS } from '../engine/rules.js';
 import { PASSIVE_MAX, ACTIVE_MAX } from '../engine/game.js';
 
@@ -113,6 +114,7 @@ export class Hud {
       <div id="logBox" class="panel paper"></div>
       <button id="sideQuestSeal" type="button" hidden title="查看名胜支线行卷" style="margin:6px auto 0;border:1px solid rgba(139,94,60,.45);border-radius:999px;background:rgba(255,250,232,.88);color:var(--mo);font-family:var(--font-kai);font-size:12px;line-height:1.5;padding:4px 10px;cursor:pointer">行卷</button>
       <div id="toastZone"></div>
+      <section id="routePeek" hidden aria-label="前方路线"></section>
       <div id="rollZone">
         <button class="btn btn-ink" id="abilityBtn">修习</button>
         <button class="btn btn-ink" id="planBtn" style="display:none">布局谋篇</button>
@@ -186,6 +188,7 @@ export class Hud {
     this._collapse = this._loadCollapse();
     this._bp = !!(window.matchMedia && window.matchMedia('(max-width: 900px)').matches);
     this._rollOn = true;        // 当前是否处于「可掷骰」的空闲回合
+    this.route = new RoutePreview(root.querySelector('#routePeek'));
     this._planAvailable = false; // 是否拥有布局谋篇且尚未定策
     this._shortLandscapeApplied = false;
     window.addEventListener('resize', () => this._onViewportChange());
@@ -198,21 +201,22 @@ export class Hud {
   }
 
   render(s, game = null) {
+    this.route.update(game?.cfg?.board, s);
     // 首次进入棋盘时给出一次可回看的核心资源说明，不改变移动端收起偏好。
     if (s.tutorialState && !s.tutorialState.hudSeen) {
       this.el.attrPanel.title = '六维：诗力、词力、联力决定文体功底；笔力、学力、思力进入论战算分与成长。';
       this.el.inspPanel.title = '灵感：可追加灵感骰、发动主动文心；灵感归零会封笔。';
       this.el.talentPanel.title = '文心：被动常驻、主动消耗灵感；点击已有文心查看效果和升级。';
-      if (this.el.toast) {
+      if (this.el.toast && !s.tutorial) {
         const tip = document.createElement('div');
         tip.className = 'toast';
-        tip.textContent = '先看六维才学、灵感与文心；点击文心卡可查看效果并升级。';
+        tip.textContent = '轻点「前方六格」查看落点，可双指缩放棋盘。';
         this.el.toast.appendChild(tip);
         setTimeout(() => { tip.style.transition = 'opacity .4s'; tip.style.opacity = '0'; }, 3200);
         setTimeout(() => tip.remove(), 3650);
       }
       s.tutorialState.hudSeen = true;
-      game?.onForceSave?.();
+      // 首屏渲染由开局确认或读档流程统一保存。
     }
     // 雷达 + 数值
     this.el.radar.innerHTML = radarSVG(s.attrs);
@@ -491,7 +495,8 @@ export class Hud {
 
   setRollEnabled(on, label) {
     this.el.roll.disabled = !on;
-    if (label) this.el.roll.textContent = label;
+    if (label) (this.el.roll.querySelector('.roll-label') || this.el.roll).textContent = label;
+    this.route.enable(on);
     this._rollOn = on;
     if (this.el.plan) this.el.plan.disabled = !on || !this._planAvailable;
     if (this.el.ability) this.el.ability.disabled = !on;
