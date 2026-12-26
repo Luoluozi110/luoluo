@@ -1,12 +1,10 @@
 // 普通灵感骰乘区回归：骰点不再直接兑换固定分，而是放大本场创作底盘。
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import * as R from '../js/engine/rules.js';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/[A-Za-z]:/, s => s.slice(1))), '..');
-const inspiration = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'inspiration.json'), 'utf8'));
-const attrsConfig = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'attrs.json'), 'utf8'));
+import {ruleBlock} from './rules-fixture.mjs';
+const inspiration = ruleBlock('inspiration');
+const attrsConfig = ruleBlock('attrs');
 const styles = attrsConfig.styleSystem;
 
 assert.equal(inspiration.dicePct, 0.04, '普通骰每点进入 +4% 乘区');

@@ -1,32 +1,10 @@
 #!/usr/bin/env node
 // 追加灵感骰收益回归：成本、骰面分与作品百分比乘区。
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { Game } from '../js/engine/game.js';
 import * as R from '../js/engine/rules.js';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/[A-Za-z]:/, s => s.slice(1))), '..');
-const CFG_DIR = path.join(ROOT, 'config');
-const load = name => JSON.parse(fs.readFileSync(path.join(CFG_DIR, `${name}.json`), 'utf8'));
-
-function buildCfg() {
-  const cfg = {};
-  for (const name of ['attrs', 'inspiration', 'board', 'questions', 'events', 'talents', 'schools', 'affinity', 'npcs', 'sky', 'grades', 'album', 'synergies', 'npc-mechanics', 'talent-upgrade']) {
-    try { cfg[name] = load(name); } catch (_) { cfg[name] = (name === 'npc-mechanics' || name === 'talent-upgrade') ? {} : []; }
-  }
-  cfg.board.cellById = new Map((cfg.board.mainRing || []).map(c => [c.id, { ...c, ring: 'main' }]));
-  cfg.board.laps = Number(cfg.board.laps) || 2;
-  cfg.board.ringSize = cfg.board.mainRing.length;
-  cfg.questions = (cfg.questions || []).filter(q => q.enabled !== false);
-  cfg.events = (cfg.events || []).filter(e => e.enabled !== false);
-  cfg.affinity.themeNames ||= {};
-  cfg.affinity.mannerNames ||= {};
-  cfg.affinity.matrix ||= {};
-  cfg.talentById = new Map((cfg.talents || []).map(t => [t.id, t]));
-  cfg.talentUpgradeById = new Map(Object.entries(cfg['talent-upgrade'] || {}));
-  return cfg;
-}
+import {gameRules as buildCfg, ruleBlock as load} from './rules-fixture.mjs';
 
 function makeUI() {
   return {
@@ -142,7 +120,12 @@ console.log('== 文心：骰组构型、免费续掷与续章链 ==');
   game.s.passive = [qishi, flow, tianma];
   const session = game.createSession({ npc: npc(), label: '文心迁移' });
   assert.equal(session.extraDiceCost('shi', 1, [1]), 1, '低开急智与两枚构型文心合计压低首枚续掷成本');
-  assert.equal(session.extraDiceCost('shi', 1, [4]), 2, '急智不在非低开时无条件减费');
+  assert.equal(session.extraDiceCost('shi', 1, [4]), 1, '思涌笔健另减 1，叠加后达到下限');
+  const solo = newGame();
+  solo.s.passive = [qishi];
+  const low = solo.createSession({npc:npc(), label:'急智单独报价'});
+  assert.equal(low.extraDiceCost('shi', 1, [4]), 5, '急智不在非低开时无条件减费');
+  assert.equal(low.extraDiceCost('shi', 1, [2]), 3, '急智低开减 2');
   const passiveOut = game.resolveBattle(session, 'shi', 'zheli', [1, 5, 6]);
   assert.ok(passiveOut.selfCalc.items[4].detail.includes('文心·急智 +10%'), '明细显示急智低开高走');
   assert.ok(passiveOut.selfCalc.items[4].detail.includes('文心·文思泉涌 +20%'), '明细显示文思泉涌两段递升与连升奖励');

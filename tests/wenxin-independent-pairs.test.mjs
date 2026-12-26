@@ -1,3 +1,4 @@
+import {repoRoot} from './rules-fixture.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -18,7 +19,7 @@ const additions = cfg.synergies.filter(sy => Number(sy.id.slice(1)) >= 49);
 assert.equal(additions.length, 26);
 
 const sandbox = { window:{} };
-vm.runInNewContext(fs.readFileSync(new URL('../feihua-editors/assets/js/seed-synergies.js', import.meta.url), 'utf8'), sandbox);
+vm.runInNewContext(fs.readFileSync(new URL('feihua-editors/assets/js/seed-synergies.js',repoRoot), 'utf8'), sandbox);
 assert.deepEqual(JSON.parse(JSON.stringify(sandbox.window.GAME_SYNERGIES)), cfg.synergies, '游戏与编辑器种子完整一致');
 const cloud = JSON.parse(fs.readFileSync(new URL('../feihua-content.json', import.meta.url), 'utf8'));
 for (const synergy of additions) {
@@ -48,10 +49,10 @@ const ui = {
 };
 const foe = { id:'pair-foe', name:'试墨者', fullName:'试墨者', attrs:{ shi:8,ci:8,lian:8,bi:8,xue:8,si:8 } };
 function makeGame(synergies) {
-  const game = new Game({ ...cfg, synergies }, ui, () => .99);
+  const game = new Game(structuredClone({ ...cfg, synergies }), ui, () => .99);
   game.push = () => {};
   game.start('bowen', { name:'' });
-  const members = [...new Set(synergies.flatMap(sy => sy.members))].map(id => structuredClone(cfg.talentById.get(id)));
+  const members = [...new Set(synergies.flatMap(sy => sy.members))].map(id => structuredClone(game.cfg.talentById.get(id)));
   game.s.passive = members.filter(t => t.kind !== 'active');
   game.s.active = members.filter(t => t.kind === 'active');
   game.s.inspirationMax = 100;
@@ -139,13 +140,20 @@ for (const [id,[on,off]] of Object.entries(cases)) {
 }
 assert.equal(Object.keys(cases).length + 2, additions.length, '每条新增羁绊均有实际效果验证');
 
-// 与旧三文心共鸣同时持有时，新增得分不能无节制累加。
+// 数值 v3 独立加算。编辑器显式指定同组 max 的版本需继续取高。
 {
   const group = cfg.synergies.filter(sy => ['S30','S58','S59','S73'].includes(sy.id));
   const game = makeGame(group);
   game.s.inspiration = 50;
   const out = game.resolveBattle(game.createSession({npc:foe,label:'同组取高'}),'ci','zheli',[4]);
   assert.match(out.selfCalc.items[4].detail,/羁绊·藏锋守简·骰组 \+12%/);
-  assert.doesNotMatch(out.selfCalc.items[4].detail,/羁绊·清野收笔|羁绊·退笔留白/);
+  assert.match(out.selfCalc.items[4].detail,/羁绊·清野收笔·骰组 \+8%/);
+  assert.match(out.selfCalc.items[4].detail,/羁绊·退笔留白·骰组 \+6%/);
+  const exclusive = structuredClone(group);
+  for (const sy of exclusive) for (const ef of sy.effects) Object.assign(ef,{stackGroup:'single',stackMode:'max'});
+  const limited = makeGame(exclusive);
+  const best = limited.resolveBattle(limited.createSession({npc:foe,label:'同组取高'}),'ci','zheli',[4]);
+  assert.match(best.selfCalc.items[4].detail,/羁绊·藏锋守简·骰组 \+12%/);
+  assert.doesNotMatch(best.selfCalc.items[4].detail,/羁绊·清野收笔|羁绊·退笔留白/);
 }
 console.log('wenxin-independent-pairs.test.mjs: 26 条新增羁绊实际效果、条件门、限次、同组取高与三端数据一致 ✓');

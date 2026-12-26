@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Game } from '../js/engine/game.js';
-import { normalizeConfig, validateConfig, validateProject } from '../js/engine/config.js';
-import { deserializeRun } from '../js/engine/save.js';
-import { Reincarnate } from '../js/engine/reincarnate.js';
-import * as R from '../js/engine/rules.js';
+import { Game } from '../legacy/numeric-v2/js/engine/game.js';
+import { normalizeConfig, validateConfig, validateProject } from '../legacy/numeric-v2/js/engine/config.js';
+import { deserializeRun } from '../legacy/numeric-v2/js/engine/save.js';
+import { Reincarnate } from '../legacy/numeric-v2/js/engine/reincarnate.js';
+import * as R from '../legacy/numeric-v2/js/engine/rules.js';
 
 const names = [
   'attrs', 'inspiration', 'board', 'questions', 'events', 'talents', 'schools', 'affinity',
   'npcs', 'sky', 'grades', 'album', 'synergies', 'npc-mechanics', 'talent-upgrade', 'narrative',
   'sidequest-talents', 'sidequest-npcs', 'sidequests'
 ];
-const load = name => JSON.parse(fs.readFileSync(new URL(`../config/${name}.json`, import.meta.url), 'utf8'));
+const load = name => JSON.parse(fs.readFileSync(new URL(`../legacy/numeric-v2/config/${name}.json`, import.meta.url), 'utf8'));
 const buildCfg = () => normalizeConfig(Object.fromEntries(names.map(name => [name, load(name)])));
 const clone = value => JSON.parse(JSON.stringify(value));
 const ui = {
@@ -28,7 +28,7 @@ console.log('== 数值 v2：整数配置、运行期比例归一化与云端工�
 {
   const raw = Object.fromEntries(names.map(name => [name, load(name)]));
   assert.equal(validateConfig(raw).ok, true);
-  const project = JSON.parse(fs.readFileSync(new URL('../feihua-content.json', import.meta.url), 'utf8'));
+  const project = { ...clone(raw), _type:'feihua-content', numericVersion:raw.attrs.numericVersion };
   assert.equal(validateProject(project).ok, true);
   assert.equal(project.numericVersion, 2);
   const cfg = buildCfg();

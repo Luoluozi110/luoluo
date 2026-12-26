@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
 
+import {repoRoot} from './rules-fixture.mjs';
 const root = new URL('../', import.meta.url);
 const boardSource = await readFile(new URL('js/ui/board.js', root), 'utf8');
 const boardCss = await readFile(new URL('css/board.css', root), 'utf8');
-const devServerSource = await readFile(new URL('../../scripts/serve-playable.mjs', import.meta.url), 'utf8');
+const devServerSource = await readFile(new URL('scripts/serve-playable.mjs', repoRoot), 'utf8');
 
 test('中央桃花书院岛保留母版并提供两档透明 WebP', async () => {
   const png = await readFile(new URL('assets/art/peach-academy-island-v1.png', root));

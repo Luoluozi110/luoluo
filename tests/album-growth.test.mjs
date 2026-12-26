@@ -48,12 +48,16 @@ const old = { v: 5, savedAt: 1, state: {
   pos: 0, routeIndex: 0, abilityState: {},
   albumState: { progress: { A001: { xp: 8, level: 99, branch: 'bold', branchLocked: true, flags: { x: true } } }, branches: { A001: 'bold' }, flags: { studySlotPlus: 1 } }
 } };
-const migrated = deserializeRun(old, cfg);
+const archived = structuredClone(old);
+assert.equal(deserializeRun(old, cfg).legacy, true);
+assert.deepEqual(old, archived);
+const {deserializeRun: readLegacy} = await import('../legacy/numeric-v2/js/engine/save.js');
+const migrated = readLegacy(old, cfg);
 assert.equal(migrated.ok, true);
 assert.equal(migrated.state.albumState.progress.A001.level, 3);
 assert.equal(migrated.state.albumState.branches.A001, 'bold');
 assert.equal(migrated.state.albumState.flags.studySlotPlus, 1);
-assert.equal(RUN_SAVE_VERSION, 9);
+assert.equal(RUN_SAVE_VERSION, 11);
 assert.deepEqual(migrated.state.tutorialState, {
   schoolSeen: false, firstMoveSeen: false, hudSeen: false, firstBattleSeen: false,
   scoreSeen: false, talentSeen: false, abilitySeen: false, rulesVisited: false

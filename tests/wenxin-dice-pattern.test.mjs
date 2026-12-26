@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { SCALE } from '../js/engine/numeric.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -70,7 +71,7 @@ console.log('== 妙手偶得：六点残页改为每场一次的里程碑 ==');
   const out = g.resolveBattle(session, 'ci', 'zheli', [6, 6, 6]);
   const trigger = out.talentTriggers.find(t => t.id === 'T040');
   assert.equal(trigger.occurrence, 3, '妙手偶得仍能识别多枚最终六点骰');
-  assert.equal(trigger.reward.value, 1, '妙手偶得基础残页收益为 1');
+  assert.equal(trigger.reward.value, SCALE.manuscript, '妙手偶得基础残页收益为 1');
   assert.equal(trigger.reward.perMatch, false, '妙手偶得残页收益改为每场一次，避免随骰数膨胀');
 }
 

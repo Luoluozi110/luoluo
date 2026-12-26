@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import { JSDOM } from 'file:///C:/Users/77522/.workbuddy/binaries/node/workspace/node_modules/jsdom/lib/api.js';
+import { JSDOM } from './dom-fixture.mjs';
 import { Hud } from '../js/ui/hud.js';
 
 const dom = new JSDOM('<!doctype html><html><body><div id="hud"></div></body></html>', {

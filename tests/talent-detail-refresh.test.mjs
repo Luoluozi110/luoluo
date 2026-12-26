@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { JSDOM } from 'file:///C:/Users/77522/.workbuddy/binaries/node/workspace/node_modules/jsdom/lib/api.js';
+import { JSDOM } from './dom-fixture.mjs';
 import { Modals } from '../js/ui/modals.js';
 
 const dom = new JSDOM('<!doctype html><html><body><div id="modalLayer"></div></body></html>', {
@@ -43,6 +43,10 @@ const game = {
       state.active = [current];
     },
     toast() {}
+  },
+  talentUpgradeQuote(id) {
+    const cost = up.upCost[state.talentLevels[id] - 1];
+    return {ok:state.inspiration >= cost, cost, baseCost:cost};
   },
   upgradeTalent(id) {
     const level = state.talentLevels[id];

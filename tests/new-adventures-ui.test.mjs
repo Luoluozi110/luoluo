@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { JSDOM } from 'file:///C:/Users/77522/.workbuddy/binaries/node/workspace/node_modules/jsdom/lib/api.js';
+import { JSDOM } from './dom-fixture.mjs';
 
 const dom = new JSDOM('<!doctype html><div id="layer"></div>', { url:'http://localhost/', pretendToBeVisual:true });
 global.window = dom.window;

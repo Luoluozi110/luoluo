@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SCALE } from '../js/engine/numeric.js';
 import { Game } from '../js/engine/game.js';
 import { serializeRun, deserializeRun, RUN_SAVE_VERSION } from '../js/engine/save.js';
 
@@ -104,11 +105,11 @@ console.log('== SK05 雨中磨墨：接受压制换取残页，且每窗口一�
   const cell = { name: '雨中平韵' };
   const inspBefore = game.s.inspiration;
   await game.doPing(cell);
-  assert.equal(game.s.abilityState.manuscript.fragments, 1, '首次雨中平韵获得 1 残页');
+  assert.equal(game.s.abilityState.manuscript.fragments, SCALE.manuscript, '首次雨中平韵获得 1 残页');
   assert.equal(game.s.inspiration, inspBefore, '灵感不恢复（被动保留）');
   assert.equal(game.skyEntry('SK05').choiceUsed, true);
   await game.doPing(cell);
-  assert.equal(game.s.abilityState.manuscript.fragments, 1, '第二次雨中平韵不再重复给残页');
+  assert.equal(game.s.abilityState.manuscript.fragments, SCALE.manuscript, '第二次雨中平韵不再重复给残页');
 }
 
 console.log('== SK05 顺其自然：不应势则梅雨按原被动结算 ==');
@@ -304,7 +305,9 @@ console.log('== 存档：v8 旧档（无应势字段）与非法 choiceId 回退
   const oldBlob = JSON.parse(JSON.stringify(blob));
   oldBlob.v = 8;
   oldBlob.state.sky = oldBlob.state.sky.map(({ id, left }) => ({ id, left }));
-  const restored = deserializeRun(oldBlob, cfg);
+  assert.equal(deserializeRun(oldBlob, cfg).legacy, true);
+  const {deserializeRun:readLegacy} = await import('../legacy/numeric-v2/js/engine/save.js');
+  const restored = readLegacy(oldBlob, cfg);
   assert.equal(restored.ok, true, 'v8 旧档可正常读入');
   const r05 = restored.state.sky.find(sk => sk.card.id === 'SK05');
   assert.equal(r05.choiceId, null, '旧档无应势字段 → 视为顺其自然');

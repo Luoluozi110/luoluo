@@ -57,7 +57,8 @@ for (const id of ['S18','S19','S20','S21','S22','S23','S24','S25']) assert.ok(cf
   assert.match(score(g, '连捷成章').selfCalc.items[4].detail, /羁绊·连捷成章·连捷 \+14%/, '连捷羁绊只在达成连胜门槛后生效');
 }
 
-const editorSeed = fs.readFileSync(path.resolve(ROOT, 'feihua-editors', 'assets', 'js', 'seed-synergies.js'), 'utf8');
+import { repoRoot } from './rules-fixture.mjs';
+const editorSeed = fs.readFileSync(new URL('feihua-editors/assets/js/seed-synergies.js',repoRoot), 'utf8');
 for (const id of ['S18','S19','S20','S21','S22','S23','S24','S25']) assert.match(editorSeed, new RegExp(`"id": "${id}"`), `${id} 已同步至编辑器种子`);
 for (const id of ['S26','S30','S34','S38','S42','S48']) assert.match(editorSeed, new RegExp(`"id": "${id}"`), `${id} 已同步至编辑器种子`);
 console.log('synergy-effects.test.mjs: 多路线文心羁绊与编辑器同步 ✓');

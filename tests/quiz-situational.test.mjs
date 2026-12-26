@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { JSDOM } from 'file:///C:/Users/77522/.workbuddy/binaries/node/workspace/node_modules/jsdom/lib/api.js';
+import { JSDOM } from './dom-fixture.mjs';
 import { Game } from '../js/engine/game.js';
 
 const CFG_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'config');

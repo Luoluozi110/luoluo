@@ -3,7 +3,7 @@
  * 验证：① 遭遇阶段渲染出确认按钮；点击后才放行进入 ② 审题（不再自动快跳）。
  * 用全局 jsdom window/document 模拟浏览器，动态 import BattleStage 跑一场假战斗。
  */
-import { JSDOM } from 'file:///C:/Users/77522/.workbuddy/binaries/node/workspace/node_modules/jsdom/lib/api.js';
+import { JSDOM } from './dom-fixture.mjs';
 
 const dom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', {
   url: 'http://localhost/',

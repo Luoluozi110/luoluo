@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
 import { Game } from '../js/engine/game.js';
 import { synergyEffectText } from '../js/ui/modals.js';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/[A-Za-z]:/, s => s.slice(1))), '..');
-const load = name => JSON.parse(fs.readFileSync(path.join(ROOT, 'config', `${name}.json`), 'utf8'));
+import {ruleBlock as load, gameRules} from './rules-fixture.mjs';
 const main = load('talents');
 const side = load('sidequest-talents');
 const talents = [...main, ...(side.talents || [])];
@@ -48,16 +46,7 @@ assert.deepEqual([talentById.get('T038').effect.value, talentById.get('T038').ef
 assert.equal(talentById.get('T043').effect.value, .04);
 assert.equal(talentById.get('TA11').effect.value, .06);
 
-const cfg = {};
-for (const name of ['attrs','inspiration','board','questions','events','schools','affinity','npcs','sky','grades','album','npc-mechanics','narrative']) cfg[name] = load(name);
-cfg.talents = talents;
-cfg.synergies = synergies;
-cfg['talent-upgrade'] = upgrades;
-cfg.board.cellById = new Map((cfg.board.mainRing || []).map(cell => [cell.id, cell]));
-cfg.board.laps = Number(cfg.board.laps) || 2;
-cfg.board.ringSize = cfg.board.mainRing.length;
-cfg.talentById = talentById;
-cfg.talentUpgradeById = new Map(Object.entries(upgrades));
+const cfg = gameRules();
 const ui = { floatAttrs(){}, floatInspiration(){}, onState(){}, showDice(){}, movePiece(){}, highlightCell(){}, showQuizResult(){}, showSky(){}, skyExpired(){}, showTalentGain(){}, showPalaceIntro(){}, toast(){}, async showResult(){}, async askReplaceTalent(){ return 0; }, async askScenic(){ return false; }, async showQuiz(){ return { index:0, timedOut:false }; }, async showEvent(){ return 0; }, async runBattle(){ throw new Error('not used'); } };
 const game = new Game(cfg, ui, () => 0);
 game.push = () => {};
@@ -99,9 +88,9 @@ assert.match(out.selfCalc.items[4].detail, /羁绊·梦蝶偶得·骰组 \+12%/,
 assert.match(synergyEffectText(synergies.find(sy => sy.id === 'S34').effects[0]), /未发动主动文心/);
 assert.match(synergyEffectText(synergies.find(sy => sy.id === 'S35').effects[0]), /首尾同点/);
 
-const appSource = fs.readFileSync(path.join(ROOT, 'js', 'ui', 'app.js'), 'utf8');
-const hudSource = fs.readFileSync(path.join(ROOT, 'js', 'ui', 'hud.js'), 'utf8');
-const modalSource = fs.readFileSync(path.join(ROOT, 'js', 'ui', 'modals.js'), 'utf8');
+const appSource = fs.readFileSync(new URL('../js/ui/app.js', import.meta.url), 'utf8');
+const hudSource = fs.readFileSync(new URL('../js/ui/hud.js', import.meta.url), 'utf8');
+const modalSource = fs.readFileSync(new URL('../js/ui/modals.js', import.meta.url), 'utf8');
 assert.match(appSource, /showTalentGain: \(t, meta\) => modals\.showTalentGain\(t, meta\)/, '获得流程不再丢弃羁绊提示元数据');
 assert.match(hudSource, /id="synergyQuery"/, '右侧文心栏提供羁绊图谱入口');
 assert.match(modalSource, /showSynergyCatalog\(\)/, '羁绊图谱可查询组成、缺失成员与效果');

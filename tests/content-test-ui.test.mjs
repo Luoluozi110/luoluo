@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { JSDOM } from 'file:///C:/Users/77522/.workbuddy/binaries/node/workspace/node_modules/jsdom/lib/api.js';
+import { JSDOM } from './dom-fixture.mjs';
 import * as Album from '../js/engine/album.js';
 import * as Codex from '../js/engine/codex.js';
 import { ContentTestUI } from '../js/ui/contentTest.js';

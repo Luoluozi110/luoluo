@@ -2,15 +2,11 @@
 // 文心「知人论世 / 夺胎换骨」去重与升级递进验收。
 // 锁定：两条文心不再共用 copy_affinity；T011 升级逐级新增可感知能力；TA02 改为借敌招牌并按敌强缩放。
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CFG = name => JSON.parse(fs.readFileSync(path.join(ROOT, 'config', `${name}.json`), 'utf8'));
+import {ruleBlock as load} from './rules-fixture.mjs';
 
-const talents = CFG('talents');
-const up = CFG('talent-upgrade');
+const talents = load('talents');
+const up = load('talent-upgrade');
 
 const byId = id => talents.find(t => t.id === id);
 const T011 = byId('T011');

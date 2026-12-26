@@ -1,0 +1,9 @@
+{
+  "name": "wenxinqi-test-tools",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "jsdom": "30.0.1",
+    "playwright": "1.62.1"
+  }
+}

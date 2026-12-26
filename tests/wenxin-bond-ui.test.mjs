@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { JSDOM } from 'file:///C:/Users/77522/.workbuddy/binaries/node/workspace/node_modules/jsdom/lib/api.js';
+import { JSDOM } from './dom-fixture.mjs';
 
 const dom = new JSDOM('<!doctype html><html><body><div id="layer"></div></body></html>', { url:'http://localhost/', pretendToBeVisual:true });
 global.window = dom.window;
@@ -11,8 +9,7 @@ global.MutationObserver = dom.window.MutationObserver;
 global.requestAnimationFrame = callback => setTimeout(callback, 0);
 
 const { Modals } = await import('../js/ui/modals.js');
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/[A-Za-z]:/, s => s.slice(1))), '..');
-const load = name => JSON.parse(fs.readFileSync(path.join(ROOT, 'config', `${name}.json`), 'utf8'));
+import {ruleBlock as load} from './rules-fixture.mjs';
 const side = load('sidequest-talents');
 const talents = [...load('talents'), ...side.talents];
 const cfg = { synergies:load('synergies'), talentById:new Map(talents.map(t => [t.id, t])) };

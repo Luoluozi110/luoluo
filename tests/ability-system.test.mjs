@@ -2,33 +2,11 @@
 // 方案 B 核心验收 + 方案 C 数据铺垫。
 // 覆盖：共通文体公式、三体骰型、学/思/笔非创作能力、技法经验阈值。
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { SCALE } from '../js/engine/numeric.js';
 import * as R from '../js/engine/rules.js';
 import { Game } from '../js/engine/game.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CFG_DIR = path.join(ROOT, 'config');
-const load = name => JSON.parse(fs.readFileSync(path.join(CFG_DIR, `${name}.json`), 'utf8'));
-
-function buildCfg() {
-  const cfg = {};
-  for (const name of ['attrs', 'inspiration', 'board', 'questions', 'events', 'talents', 'schools', 'affinity', 'npcs', 'sky', 'grades', 'album', 'synergies', 'npc-mechanics', 'talent-upgrade']) {
-    try { cfg[name] = load(name); } catch (_) { cfg[name] = (name === 'npc-mechanics' || name === 'talent-upgrade') ? {} : []; }
-  }
-  cfg.board.cellById = new Map((cfg.board.mainRing || []).map(c => [c.id, { ...c, ring: 'main' }]));
-  cfg.board.laps = Number(cfg.board.laps) || 2;
-  cfg.board.ringSize = cfg.board.mainRing.length;
-  cfg.questions = (cfg.questions || []).filter(q => q.enabled !== false);
-  cfg.events = (cfg.events || []).filter(e => e.enabled !== false);
-  cfg.affinity.themeNames ||= {};
-  cfg.affinity.mannerNames ||= {};
-  cfg.affinity.matrix ||= {};
-  cfg.talentById = new Map((cfg.talents || []).map(t => [t.id, t]));
-  cfg.talentUpgradeById = new Map(Object.entries(cfg['talent-upgrade'] || {}));
-  return cfg;
-}
+import {gameRules as buildCfg, ruleBlock as load} from './rules-fixture.mjs';
 
 function makeUI() {
   return {
@@ -87,7 +65,7 @@ console.log('== 学力：扩充心得容量与研修位 ==');
   const learned = newGame('bowen');
   assert.ok(learned.insightCap() > ordinary.insightCap(), '学力主修拥有更高心得容量');
   assert.ok(learned.studySlots() > ordinary.studySlots(), '博闻额外研修位已落地');
-  assert.equal(learned.studyProgressRate(), 1.32, '博闻开局学力让每场研修推进提高到 1.32');
+  assert.equal(learned.studyProgressRate(), SCALE.study * 1.32, '博闻开局学力让每场研修推进提高到 1.32');
   learned.s.abilityState.insight = learned.insightCap();
   assert.equal(learned.toggleStudyFocus('bi'), true, '第二研修位可为下阶段分配给基本功');
   assert.ok(learned.s.abilityState.study.nextFocus.includes('bi'));
@@ -100,7 +78,7 @@ console.log('== 思力：阶段预案自动触发，不产生回合弹窗 ==');
 {
   const game = newGame('qishi');
   game.s.attrs.si = 20;
-  assert.equal(game.strategyIncome(), 4, '20 思力在奇士加成下每阶段取得 4 构思');
+  assert.equal(game.strategyIncome(), SCALE.strategy * 4, '20 思力在奇士加成下每阶段取得 4 构思');
   assert.equal(game.strategyCap(), 6, '奇士 20 思力达到 6 点构思上限');
   assert.equal(game.setNextStrategyPlan('switch'), true);
   assert.equal(game.refillStrategy('outer'), 4);
@@ -117,14 +95,14 @@ console.log('== 思力：阶段预案自动触发，不产生回合弹窗 ==');
   game.refillStrategy('middle');
   game.s.abilityState.manuscript.fragments = 0;
   assert.equal(game.applyStrategyMovement(2), 2, '徐行拾句不改变原始 2 点骰');
-  assert.equal(game.s.abilityState.manuscript.fragments, 1, '原始骰 1～3 点时额外获得 1 份残页');
+  assert.equal(game.s.abilityState.manuscript.fragments, SCALE.manuscript * 1, '原始骰 1～3 点时额外获得 1 份残页');
   assert.equal(game.s.abilityState.strategy.charges, 4, '新阶段取得新的阶段构思');
   assert.equal(game.applyStrategyMovement(3), 3, '徐行拾句不改变原始 3 点骰');
-  assert.equal(game.s.abilityState.manuscript.fragments, 2, '原始 3 点骰同样获得残页');
+  assert.equal(game.s.abilityState.manuscript.fragments, SCALE.manuscript * 2, '原始 3 点骰同样获得残页');
   assert.equal(game.applyStrategyMovement(4), 4, '4 点骰不触发徐行拾句');
-  assert.equal(game.s.abilityState.manuscript.fragments, 2, '4 点骰不获得额外残页');
+  assert.equal(game.s.abilityState.manuscript.fragments, SCALE.manuscript * 2, '4 点骰不获得额外残页');
   assert.equal(game.applyStrategyMovement(2, true), 2, '预先指定的移动骰不触发徐行拾句');
-  assert.equal(game.s.abilityState.manuscript.fragments, 2, '预先指定的移动骰不获得额外残页');
+  assert.equal(game.s.abilityState.manuscript.fragments, SCALE.manuscript * 2, '预先指定的移动骰不获得额外残页');
 
   game.setNextStrategyPlan('guard');
   game.refillStrategy('inner');
@@ -136,21 +114,21 @@ console.log('== 三力：小数收益结转并在里程碑处提升容量 ==');
 {
   const game = newGame('bowen');
   game.s.attrs.si = 15;
-  assert.equal(game.strategyIncome(), 2.5, '15 思力每阶段产生 2.5 构思');
+  assert.equal(game.strategyIncome(), SCALE.strategy * 2.5, '15 思力每阶段产生 2.5 构思');
   game.refillStrategy('outer');
   assert.equal(game.s.abilityState.strategy.charges, 2, '半点构思先转为整数资源');
-  assert.equal(game.s.abilityState.strategy.chargeRemainder, 0.5, '半点构思结转至下阶段');
+  assert.equal(game.s.abilityState.strategy.chargeRemainder, SCALE.strategy * 0.5, '半点构思结转至下阶段');
   game.refillStrategy('middle');
   assert.equal(game.s.abilityState.strategy.charges, 3, '结转后下一阶段兑现完整构思');
   assert.equal(game.s.abilityState.strategy.chargeRemainder, 0, '结转小数已兑现');
 
   game.s.attrs.bi = 8;
-  assert.equal(game.manuscriptFragmentRate(), 0.4, '8 笔力每场沉淀 0.4 残页');
+  assert.equal(game.manuscriptFragmentRate(), SCALE.manuscript * 0.4, '8 笔力每场沉淀 0.4 残页');
   const before = game.s.abilityState.manuscript.fragments;
   await game.settleBattle(game.createSession({ npc: npc('残页沉淀'), label: '残页沉淀' }), {
     result: 'draw', style: 'shi', manner: 'zheli', npcStyle: 'ci', npcDice: 2, dicePips: [4], upset: false
   });
-  assert.equal(game.s.abilityState.manuscript.fragments, before + 0.4, '非失败场次也会沉淀笔力残页');
+  assert.equal(game.s.abilityState.manuscript.fragments, before + SCALE.manuscript * 0.4, '非失败场次也会沉淀笔力残页');
 }
 
 console.log('== 笔力：稿页可润色、刊行，并形成跨局末评分资产 ==');
@@ -158,7 +136,7 @@ console.log('== 笔力：稿页可润色、刊行，并形成跨局末评分资�
   const game = newGame('cizong_bi');
   game.s.abilityState.manuscript.pages = game.manuscriptCap();
   const polish = game.spendManuscript('polish');
-  assert.deepEqual(polish, { ok: true, cost: 1 }, '辞宗每阶段首次润色减费');
+  assert.deepEqual(polish, { ok: true, cost: 1, refunded: 0, recovered: 0 }, '辞宗每阶段首次润色减费');
   assert.equal(game.s.abilityState.manuscript.polish, 1, '润色储备供下一场追加骰减费');
   game.s.abilityState.manuscript.pages = 3;
   const inspiration = game.s.inspiration;

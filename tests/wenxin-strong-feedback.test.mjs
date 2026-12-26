@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/[A-Za-z]:/, s => s.slice(1))), '..');
-const load = name => JSON.parse(fs.readFileSync(path.join(ROOT, 'config', `${name}.json`), 'utf8'));
+import {ruleBlock as load,repoRoot} from './rules-fixture.mjs';
 const talents = load('talents');
 const upgrades = load('talent-upgrade');
 const synergies = load('synergies');
@@ -29,7 +27,7 @@ for (const sy of synergies) {
   assert.ok(sy.effects.every(e => ['add','max','replace'].includes(e.stackMode)), `${sy.id} 叠加模式合法`);
 }
 
-const editor = fs.readFileSync(path.resolve(ROOT, 'feihua-editors', 'assets', 'js', 'synergy.js'), 'utf8');
+const editor = fs.readFileSync(new URL('feihua-editors/assets/js/synergy.js',repoRoot), 'utf8');
 for (const token of ['dice_pattern','style_pct','theme_pct','palace_pct','battle_history_pct','armory_pct','study_bonus','insp_on_win','insp_turn_regen','restraint_pct','syn-effect-id','syn-when-json','syn-reward-json']) {
   assert.ok(editor.includes(token), `羁绊编辑器支持 ${token}`);
 }
