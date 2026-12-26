@@ -1502,7 +1502,9 @@ async function showResult(sum) {
       ${(scroll.lines || []).map(line => `<p><span>${esc(chapterNames[line.chapter] || '章句')}</span>${esc(line.text)}</p>`).join('')}
       ${scroll.endingLine ? `<p class="end-scroll-ending">${esc(scroll.endingLine)}</p>` : ''}
     </div>
-    <div class="end-scroll-note"><b>卷 后 小 记</b><p>${esc(scroll.note || '')}</p></div>
+    <div class="end-scroll-note"><b>卷 后 小 记</b><p>${esc(scroll.note || '')}</p>
+      ${(scroll.imprints || []).map(item => `<p class="scroll-imprint"><span class="story-seal">${esc(item.mark)}</span><span>${esc(item.note)}</span></p>`).join('')}
+    </div>
     <div class="end-scroll-seal" aria-label="印章：${esc(scroll.seal || '此卷已成')}">${esc(scroll.seal || '此卷已成')}</div>
   </article>` : '';
   const crossRunBlock = isTutorialResult ? '' : crossRunFeedback(sum);

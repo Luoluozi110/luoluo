@@ -313,3 +313,7 @@
 .hud__tools { display:inline-flex; align-items:center; min-height:44px; padding:0 10rpx; color:var(--fh-ink); font-size:26rpx; }
 
 .hud__warning { color:#8a351f; background:#fff3d7; padding:12rpx; font-size:24rpx; line-height:1.5; }
+
+.story-echo { padding:22rpx 24rpx; margin:16rpx 0; border-left:6rpx solid #486759; background:#ebebd8; color:#38362c; line-height:1.75; font-size:30rpx; text-align:left; }
+.story-echo__seal { display:inline-block; color:#973e2f; border:2rpx solid #973e2f; border-radius:5rpx; font-size:26rpx; padding:0 8rpx; margin-right:18rpx; }
+.story-echo__title { color:#345447; font-weight:600; }

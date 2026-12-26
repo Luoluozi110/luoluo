@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createFeedback} from '../utils/feedback.js';
 
-test('六个音效为本地单声道 PCM，开销不超过 240 KiB',()=>{
+test('八个音效为本地单声道 PCM，开销不超过 240 KiB',()=>{
   let total=0;
-  for(const name of ['move','counter','finish','talent','win','lose']){
+  for(const name of ['move','counter','finish','talent','win','lose','paper','brush']){
     const data=readFileSync(new URL('../assets/sfx/'+name+'.wav',import.meta.url));
     assert.equal(data.toString('ascii',0,4),'RIFF');
     assert.equal(data.readUInt16LE(20),1);
     assert.equal(data.readUInt16LE(22),1);
-    assert.equal(data.readUInt32LE(24),22050);
+    assert.equal(data.readUInt32LE(24),['paper','brush'].includes(name)?12000:22050);
     assert.equal(data.readUInt32LE(40)+44,data.length);
     assert(data.subarray(44).some(x=>x));
     total+=data.length;

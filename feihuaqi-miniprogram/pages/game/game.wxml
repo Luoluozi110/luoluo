@@ -1,3 +1,10 @@
+<template name="chapterEchoes">
+  <view wx:for="{{items}}" wx:key="id" class="story-echo">
+    <text wx:if="{{item.mark}}" class="story-echo__seal">{{item.mark}}</text>
+    <text class="story-echo__title">{{item.title}}</text>
+    <view>{{item.text}}</view>
+  </view>
+</template>
 <view class="board-page">
   <view wx:if="{{!summary}}" class="hud">
     <view wx:if="{{saveWarning}}" class="hud__warning">{{saveWarning}}</view>
@@ -253,6 +260,7 @@
 
       <!-- 晋阶：科考阶段推进，为本章择一开卷句 -->
       <block wx:elif="{{dialog.key === 'stageChange'}}">
+        <template is="chapterEchoes" data="{{items:dialog.view.echoes}}"/>
         <view class="dlg__title">晋阶 · {{dialog.view.phaseName}}</view>
         <view wx:if="{{dialog.view.tactics.length}}" class="dlg__scenario">
           <text wx:for="{{dialog.view.tactics}}" wx:key="index">{{item.text}}　</text>
@@ -275,6 +283,7 @@
 
       <!-- 殿试开场 -->
       <block wx:elif="{{dialog.key === 'palaceIntro'}}">
+        <template is="chapterEchoes" data="{{items:dialog.view.echoes}}"/>
         <view class="dlg__title">殿试开场</view>
         <view class="dlg__scenario">
           <text wx:for="{{dialog.view.names}}" wx:key="index">{{item}}　</text>
@@ -310,6 +319,13 @@
       <text class="result__dim-score">{{item.score}}</text>
     </view>
 
+    <block wx:if="{{summary.endScroll}}">
+      <view class="result__epilogue">《{{summary.endScroll.title}}》</view>
+      <view wx:for="{{summary.endScroll.lines}}" wx:key="id" class="result__epilogue">{{item.text}}</view>
+      <view wx:for="{{summary.endScroll.imprints}}" wx:key="eventId" class="story-echo">
+        <text class="story-echo__seal">{{item.mark}}</text>{{item.note}}
+      </view>
+    </block>
     <view wx:if="{{summary.narrativeEpilogue}}" class="result__epilogue">{{summary.narrativeEpilogue}}</view>
 
     <view class="fh-btn result__back" bindtap="backToMenu">返回主菜单</view>

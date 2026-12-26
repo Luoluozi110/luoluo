@@ -1,5 +1,5 @@
 // 每个页面只保留一个短音源。进入后台与系统中断均丢弃队列，回到前台不补播。
-const CUES = new Set(['move','finish','counter','talent','win','lose']);
+const CUES = new Set(['move','finish','counter','talent','win','lose','paper','brush']);
 export function createFeedback(host, store) {
   const KEY='sfxMuted';
   let muted=store.getItem(KEY)==='1', hidden=false, interrupted=false, disposed=false;

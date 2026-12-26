@@ -152,6 +152,12 @@ function projectChapterDraft(draft) {
   };
 }
 
+function projectEchoes(echoes) {
+  return (echoes || []).map(({id,title,text,mark,prop}) => ({
+    id, title:title || '旧选回声', text:text || '', mark:mark || '', prop:prop || ''
+  }));
+}
+
 function projectStageChange(gate, state) {
   const phase = (state && state.phase) || (gate && gate.phase) || '';
   const raw = gate && gate.chapterTactics;
@@ -161,7 +167,8 @@ function projectStageChange(gate, state) {
     phaseName: PHASE_NAMES[phase] || phase,
     inkSummary: (gate && gate.inkSummary) || null,
     tactics: tacticList.map((t) => (typeof t === 'string' ? { text: t } : { text: t.text || t.name || '' })),
-    hasRelations: !!(gate && gate.relations),
+    hasRelations: !!gate?.relations?.length,
+    echoes:projectEchoes(gate?.echoes),
     chapter: projectChapterDraft(gate && gate.chapterDraft),
   };
 }
@@ -205,6 +212,7 @@ function projectPalaceIntro(themes, names, inkSummary, questions, echoes, sideQu
     inkSummary: inkSummary || null,
     questionCount: Array.isArray(questions) ? questions.length : 0,
     echoCount: Array.isArray(echoes) ? echoes.length : 0,
+    echoes:projectEchoes(echoes),
     hasSideQuestFinal: !!sideQuestFinal,
     chapter: projectChapterDraft(draft),
   };

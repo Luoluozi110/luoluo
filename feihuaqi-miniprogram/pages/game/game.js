@@ -226,6 +226,8 @@ Page({
       dice: null,
       result: null,
     };
+    const echo = evt.view?.echoes?.find(item=>item.prop);
+    if (echo) this.feedback?.play(['empty_rest','leaf'].includes(echo.prop)?'paper':'brush');
     this.setData({ dialog });
     return true;
   },

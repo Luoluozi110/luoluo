@@ -1,3 +1,4 @@
+import { echoArt, echoCue } from './echo-art.js';
 import { talentEffectText } from '../engine/talent-text.js';
 export { talentEffectText };
 /** modals.js —— 题卡 / 奇遇卡 / 文心卡 / 支线选择 / 天象 / 名胜 */
@@ -30,6 +31,24 @@ function chapterDraftMarkup(draft) {
       </button>`).join('')}
     </div>
   </section>`;
+}
+
+function echoCardsMarkup(echoes) {
+  if (!echoes?.length) return '';
+  return `<section class="echoes" aria-label="旧选回声">${echoes.map(item => `
+    <article class="story-echo">
+      ${echoArt(item.prop)}
+      <div><h3>${esc(item.title || '旧选回声')}${item.mark ? ` <span class="story-seal">${esc(item.mark)}</span>` : ''}</h3>
+        <p>${esc(item.text)}</p></div>
+    </article>`).join('')}</section>`;
+}
+
+function activateChapter(ov, echoes) {
+  const cue = echoCue(echoes);
+  if (cue) play(cue);
+  const story = ov.querySelector('.chapter-story');
+  story?.focus({preventScroll:true});
+  if (story) story.scrollTop = 0;
 }
 
 function bindChapterDraft(root, draft) {
@@ -955,21 +974,23 @@ export class Modals {
       </div>`).join('');
     const tacticCards = tactics.map(item => ({ title: `${item.axisLabel} · ${item.title}`, text: item.text }));
     const ov = this.open(`
-      <div class="modal scroll-frame paper" style="width:min(620px,calc(100vw - var(--safe-left) - var(--safe-right) - 24px));text-align:center">
+      <div class="modal scroll-frame paper chapter-modal" style="width:min(620px,calc(100vw - var(--safe-left) - var(--safe-right) - 24px));text-align:center">
         <div class="kind">${esc(tpl.kind || '科 场 叙 事')}</div>
         <div class="title-ink" style="font-size:40px">${esc(title)}</div>
         <hr class="hr-ink"/>
+        <div class="chapter-story" role="region" aria-label="阶段故事与选句" tabindex="0">
         <p style="white-space:pre-line;font-size:15px;line-height:1.9;color:var(--mo-2);margin:0">${esc(text)}</p>
+        ${echoCardsMarkup(echoes)}
+        ${chapterDraftMarkup(gate.chapterDraft)}
         ${ink ? `<div class="dianggu" style="margin-top:12px;text-align:left">${esc(ink)}</div>` : ''}
         ${tacticCards.length ? `<div style="margin-top:14px;font-size:14px;letter-spacing:.16em;color:var(--mo-2)">行 卷 章 法</div>${cards(tacticCards, '章法')}` : ''}
-        ${echoes.length ? `<div style="margin-top:14px;font-size:14px;letter-spacing:.16em;color:var(--mo-2)">旧 选 回 声</div>${cards(echoes, '回声')}` : ''}
         ${relations.length ? `<div style="margin-top:14px;font-size:14px;letter-spacing:.16em;color:var(--mo-2)">故 人 来 笺</div>${cards(relations, '来笺')}` : ''}
-        ${chapterDraftMarkup(gate.chapterDraft)}
+        </div>
         <div class="btn-row"><button class="btn btn-primary" data-ok>${esc(button)}</button></div>
       </div>`, 'stage-change');
     const ok = ov.querySelector('[data-ok]');
     const selectedLine = bindChapterDraft(ov, gate.chapterDraft);
-    setTimeout(() => ok.focus(), 30);
+    activateChapter(ov, echoes);
     await new Promise(r => ok.addEventListener('click', r));
     const selectedId = selectedLine();
     this.close(ov);
@@ -1028,25 +1049,26 @@ export class Modals {
         <div style="margin-top:3px;line-height:1.7">${esc(item.prompt || '')}</div>
         ${item.reading ? `<div style="margin-top:4px;color:var(--mo-2);line-height:1.7">${esc(item.reading)}</div>` : ''}
       </div>`).join('');
-    const echoCards = (Array.isArray(echoes) ? echoes : []).map(item => `<div class="dianggu" style="margin-top:8px;text-align:left"><b>${esc(item.title || '旧选回声')}</b><div style="margin-top:3px;line-height:1.7">${esc(item.text || '')}</div></div>`).join('');
     const ov = this.open(`
-      <div class="modal scroll-frame paper" style="text-align:center;width:min(600px,calc(100vw - var(--safe-left) - var(--safe-right) - 24px))">
+      <div class="modal scroll-frame paper chapter-modal" style="text-align:center;width:min(600px,calc(100vw - var(--safe-left) - var(--safe-right) - 24px))">
         <div class="title-ink" style="font-size:46px">${esc(sideQuestFinal && sideQuestFinal.route && sideQuestFinal.route.finalLabel || '金 殿 對 策')}</div>
         <hr class="hr-ink"/>
+        <div class="chapter-story" role="region" aria-label="入殿故事与选句" tabindex="0">
         <div style="font-size:17px;line-height:2">${laps} 圈科举路已尽，今登金殿。<br/>
           主考官出题 ${sweepN} 道：<b>${themeLabels.join('</b>、<b>')}</b>${isSpiral ? '，一场定榜。' : '，须连场应对。'}<br/>
           <span style="color:var(--zhu)">${isSpiral ? '此场取胜' : `${sweepN} 场全胜`}，可得「${esc((jb || {}).name || '金榜题名')}」圆满分 +${sweepScore}。</span></div>
+        ${echoCardsMarkup(echoes)}
+        ${chapterDraftMarkup(chapterDraft)}
         ${sideQuestFinal ? `<div class="dianggu" style="margin-top:12px;text-align:left"><b>行卷 · ${esc(sideQuestFinal.route.name)}</b><br/>${sideQuestFinal.state.finalChoice === 'carry' ? `携道赴问：本场作品得分将获得路线功业加成。` : '放下此道：你以从容进入终问。'}${sideQuestFinal.primaryNpc ? `<br/>主考：${esc(sideQuestFinal.primaryNpc.name)} · ${esc(sideQuestFinal.primaryNpc.title || '')}` : ''}${sideQuestFinal.secondaryNpc ? `<br/>副考：${esc(sideQuestFinal.secondaryNpc.name)} · ${esc(sideQuestFinal.secondaryNpc.title || '')}` : ''}</div>` : ''}
         ${String(inkSummary || '').trim() ? `<div class="dianggu" style="margin-top:12px;text-align:left">${esc(String(inkSummary).trim())}</div>` : ''}
         ${questionCards ? `<div style="margin-top:14px;font-size:14px;letter-spacing:.16em;color:var(--mo-2)">殿 试 三 问</div>${questionCards}` : ''}
-        ${echoCards ? `<div style="margin-top:14px;font-size:14px;letter-spacing:.16em;color:var(--mo-2)">旧 选 回 声</div>${echoCards}` : ''}
-        ${chapterDraftMarkup(chapterDraft)}
+        </div>
         <div class="btn-row"><button class="btn btn-primary" data-ok>整冠入殿</button></div>
       </div>`, 'palace-intro');
     goldBurst(ov, 40);
     const ok = ov.querySelector('[data-ok]');
     const selectedLine = bindChapterDraft(ov, chapterDraft);
-    setTimeout(() => ok.focus(), 30);
+    activateChapter(ov, echoes);
     await new Promise(r => ok.addEventListener('click', r));
     const selectedId = selectedLine();
     this.close(ov);

@@ -235,3 +235,25 @@ test('小程序存储写入失效时常驻提醒，持久化恢复后清除',t=>
   assert.equal(resumeGame().game.s.runId,host.game.s.runId);
   host.onUnload();
 });
+
+test('换圈与入殿展示实际回声，选句仍由玩家确认',async()=>{
+  const host=openPage();
+  const g=host.game;
+  const sounds=[];
+  host.feedback.play=id=>sounds.push(id);
+  await g.applyEventChoice(g.cfg.events.find(e=>e.id==='E006'),0);
+  const echoes=g.consumeNarrativeEchoes();
+  const stage=g.ui.showStageChange({phase:'juren',echoes},g.s);
+  assert.equal(host.data.dialog.view.echoes[0].mark,'还笔');
+  assert.match(host.data.dialog.view.echoes[0].text,/空着的笔架/);
+  assert.equal(sounds.at(-1),'paper');
+  next(host);
+  await stage;
+  await g.applyEventChoice(g.cfg.events.find(e=>e.id==='E012'),0);
+  const intro=g.ui.showPalaceIntro([],{},'',[],g.consumeNarrativeEchoes(),null,null);
+  assert.equal(host.data.dialog.view.echoes[0].mark,'添油');
+  assert.equal(sounds.at(-1),'brush');
+  next(host);
+  await intro;
+  host.onUnload();
+});

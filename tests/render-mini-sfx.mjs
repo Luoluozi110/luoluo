@@ -6,8 +6,7 @@ import {repoRoot} from './rules-fixture.mjs';
 
 const out=new URL('feihuaqi-miniprogram/assets/sfx/',repoRoot);
 mkdirSync(out,{recursive:true});
-const rate=22050;
-function wav(samples){
+function wav(samples,rate){
   const size=samples.length*2;
   const buf=Buffer.alloc(44+size);
   buf.write('RIFF',0);buf.writeUInt32LE(size+36,4);
@@ -21,13 +20,15 @@ function wav(samples){
 }
 
 await withBrowser(visit=>visit(375,667,async page=>{
-  const cues={move:.31,finish:.34,counter:.6,talent:1.15,win:1.55,lose:1.1};
-  const sounds=await page.evaluate(async({cues,rate})=>{
+  const cues={move:.31,finish:.34,counter:.6,talent:1.15,win:1.55,lose:1.1,paper:.40,brush:.39};
+  const rates=Object.fromEntries(Object.keys(cues).map(c=>[c,['paper','brush'].includes(c)?12000:22050]));
+  const sounds=await page.evaluate(async({cues,rates})=>{
     const result={};
     let seed=2197;
     // 本次隔离页面内固定噪声纹理，导出不受开局序列影响。
     Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
     for(const [cue,duration] of Object.entries(cues)){
+      const rate=rates[cue];
       const ctx=new OfflineAudioContext(1,Math.round(rate*duration),rate);
       window.AudioContext=function(){return ctx;};
       localStorage.setItem('fhq.audio.muted','0');
@@ -43,10 +44,10 @@ await withBrowser(visit=>visit(375,667,async page=>{
       result[cue]=Array.from(pcm,(v,index)=>Math.round(v*gain*32767*Math.min(1,(pcm.length-1-index)/220)));
     }
     return result;
-  },{cues,rate});
+  },{cues,rates});
   let total=0;
   for(const [cue,pcm] of Object.entries(sounds)){
-    const audio=wav(pcm);
+    const audio=wav(pcm,rates[cue]);
     total+=audio.length;
     writeFileSync(new URL(cue+'.wav',out),audio);
   }
