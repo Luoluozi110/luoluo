@@ -2205,3 +2205,46 @@ button.album-card:hover { transform: translateY(-4px); box-shadow: 0 10px 22px r
 body:has(#modalLayer .overlay:not(.gameMenu):not(.is-hidden)) #menuBtn:not(.on) {
   visibility:hidden; pointer-events:none;
 }
+
+/* 结算页保持单向滚动，防止窄屏 flex-wrap 把评分推入第二列。 */
+.result-body { align-content:flex-start; overflow-x:hidden; }
+.result-body .end-scroll { flex:0 0 100%; }
+.result-body .run-recap { flex:0 0 100%; padding:16px 22px; background:#efe9d6; }
+.run-recap h3 { font:600 19px var(--font-kai); letter-spacing:.12em; margin:0; color:#814432; }
+.run-recap p { font-size:15px; color:var(--mo); margin:5px 0 0; line-height:1.7; overflow-wrap:anywhere; }
+.run-recap .recap-suggestion { border-top:1px solid #856c4b40; padding-top:7px; color:#345447; }
+.result-growth { margin-top:10px; }
+.result-growth summary { cursor:pointer; padding:12px 4px; min-height:44px; color:#405948; }
+.result-actions { flex-wrap:wrap; padding-inline:38px; }
+.result-actions .btn { min-height:44px; white-space:nowrap; }
+.grade-scroll .pname { grid-column:1/-1; text-align:center; overflow-wrap:anywhere; }
+@media(max-width:920px) {
+  .result-body { flex-flow:column nowrap; align-items:stretch; }
+  .result-body > * { flex:0 0 auto !important; width:100%; min-width:0; }
+  .result-body .end-scroll { grid-template-columns:1fr; }
+  .result-radar { flex-direction:row; flex-wrap:wrap; gap:10px; justify-content:center; }
+  .result-radar > div:first-child { width:100%; text-align:center; }
+  .result-radar svg { width:min(40vw,160px); height:auto; }
+  .result-radar .mini-stats { flex:1 1 105px; }
+  .result-actions { gap:7px; padding-inline:36px 4px; }
+  .result-actions .btn { font-size:15px; padding:8px 12px; }
+}
+@media(max-width:560px) {
+  .grade-scroll { width:100%; padding:10px 14px; column-gap:12px; }
+  .grade-scroll .gname { font-size:32px; letter-spacing:.12em; white-space:nowrap; }
+  .grade-scroll .pname { margin-top:4px !important; }
+  .result-actions { display:grid; grid-template-columns:1fr 1fr; }
+  .result-actions .btn { font-size:15px; letter-spacing:.04em; padding:7px; }
+  .result-body .run-recap { padding:14px; }
+  .end-scroll-note .scroll-imprint { margin-top:8px; line-height:1.6; font-size:14px; }
+  .result-dims .dim-grid { grid-template-columns:1fr; }
+}
+@media(max-height:520px) {
+  .result-wrap { gap:5px; }
+  .grade-scroll { padding:6px 12px; grid-template-columns:auto auto auto; column-gap:14px; }
+  .grade-scroll .gname { font-size:28px; grid-row:1; }
+  .grade-scroll .gtotal { font-size:17px; align-self:center; }
+  .grade-scroll .gcomment { grid-column:auto; align-self:center; }
+  .grade-scroll .pname { display:none; }
+  .result-actions .btn { font-size:15px; padding:6px 10px; }
+}

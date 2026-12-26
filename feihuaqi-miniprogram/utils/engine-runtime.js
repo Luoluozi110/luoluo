@@ -199,6 +199,7 @@ export function project(game) {
 
 /** 把 summary 转成结算页可直接渲染的形状 */
 export function projectSummary(summary) {
+  const dimensions = summary?.dims || summary?.sixDim;
   if (!summary) return null;
   return {
     total: Number(summary.total) || 0,
@@ -207,8 +208,11 @@ export function projectSummary(summary) {
       : summary.progressTemporary ? '本次成长仅暂存，退出后可能丢失' : '',
     reasonText: summary.reasonText || '对局结束',
     grade: summary.grade ? { id: summary.grade.id, name: summary.grade.name } : null,
-    sixDim: Array.isArray(summary.sixDim)
-      ? summary.sixDim.map((d) => ({ key: d.key, name: d.name || d.key, score: Number(d.score) || 0 }))
+    highlight: summary.recap?.play?.line || '',
+    explanation: summary.recap?.play?.explanation || '',
+    suggestion: summary.recap?.suggestion || '',
+    sixDim: Array.isArray(dimensions)
+      ? dimensions.map((d) => ({ key: d.key, name: d.name || d.key, score: Number(d.score) || 0 }))
       : [],
     endScroll: summary.endScroll || null,
     inkEpilogue: summary.inkEpilogue || '',

@@ -7,6 +7,7 @@ import { createBattleDice, diceProfile } from './battle-dice.js';
 import { createRunRandom } from './run-random.js';
 import * as Album from './album.js';
 import { claimProgress } from './progress-store.js';
+import { rememberBattle, runRecap } from './run-recap.js';
 import * as Codex from './codex.js';
 import { Reincarnate, REINCARNATE_KEY } from './reincarnate.js?v=20260831firstrun1';
 import * as NpcSelection from './npc-selection.js';
@@ -3763,6 +3764,7 @@ export class Game {
       this.push(`不敌「${session.npc.fullName || session.npc.name}」`);
     }
     if (abilityOn) this.applyAbilityBattleGrowth(session, out);
+    rememberBattle(s,session,out);
     s.battle.lastStyle = out.style;
     s.battle.lastResult = out.result;
     this.rememberPoetry({
@@ -4231,6 +4233,7 @@ export class Game {
       })
     );
     summary.state = s;
+    summary.recap = runRecap(s);
     // 入门卷标记：供结算页说明与排行榜过滤（入门卷成绩不进入竞技榜）。
     summary.onboardingRun = !!(s.onboarding && s.onboarding.enabled);
     summary.tutorialRun = s.tutorial === true;   // 教学局标记：结算页据此展示演练结论，不落跨局进度

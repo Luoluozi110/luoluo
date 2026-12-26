@@ -61,4 +61,9 @@ await withBrowser(visit=>matrix(visit,async(page,shot)=>{
   assert.equal(await page.locator('.end-scroll-lines p:not(.end-scroll-ending)').count()>=1,true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   await shot('story-scroll');
+  await page.locator('.result-dims').scrollIntoViewIfNeeded();
+  assert(await page.locator('.result-body').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  await page.click('[data-again2]');
+  await page.locator('[data-school-confirm]').waitFor();
+  assert.equal(await page.locator('.school-card').count(),3);
 }));

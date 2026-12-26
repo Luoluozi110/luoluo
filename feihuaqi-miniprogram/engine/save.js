@@ -17,6 +17,7 @@
 
 import { normalizePoetryState } from './end-scroll.js';
 import { validRunRandom } from './run-random.js';
+import { normalizeRecap } from './run-recap.js';
 import { SCALE, clampInt, legacyProgressToV2, legacyTenthsToV2 } from './numeric.js';
 
 export const RUN_SAVE_KEY = 'feihua_run_save';               // 自动存档槽（每回合结束）
@@ -83,7 +84,7 @@ export function normalizeOnboardingState(raw) {
 
 /** 参与序列化的运行时状态白名单 */
 const STATE_KEYS = [
-  'runId', 'masteryLevel', 'randomState', 'codexAtStart',
+  'runId', 'masteryLevel', 'randomState', 'codexAtStart', 'recap',
   'numericVersion', 'school', 'playerName', 'attrs', 'inspiration', 'inspirationMax',
   'passive', 'active', 'track', 'pos', 'branchId', 'branchIndex',
   'lap', 'routeIndex', 'ringId', 'phaseGateSeen', 'turn', 'phase', 'plannedMoveDice', 'sky', 'nextBattlePct', 'battle', 'events',
@@ -540,6 +541,7 @@ export function deserializeRun(rawObj, cfg) {
   out.narrativeState.echoesShown = (out.narrativeState.echoesShown && typeof out.narrativeState.echoesShown === 'object') ? out.narrativeState.echoesShown : {};
   out.narrativeState.relationEncounters = (out.narrativeState.relationEncounters && typeof out.narrativeState.relationEncounters === 'object') ? out.narrativeState.relationEncounters : {};
   out.narrativeState.relationIntroduced = (out.narrativeState.relationIntroduced && typeof out.narrativeState.relationIntroduced === 'object') ? out.narrativeState.relationIntroduced : {};
+  out.recap = normalizeRecap(out.recap);
   out.poetryState = normalizePoetryState(out.poetryState);
   // 名胜支线为纯局内状态；旧档只补空行卷，不追溯奖励或终局加成。
   out.sideQuest = normalizeSideQuestState(out.sideQuest, cfg);

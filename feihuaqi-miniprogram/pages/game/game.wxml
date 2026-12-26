@@ -314,6 +314,11 @@
     <view class="result__total">总分 {{summary.total}}</view>
     <view wx:if="{{summary.progressNotice}}" class="hud__warning">{{summary.progressNotice}}</view>
 
+    <view wx:if="{{summary.highlight}}" class="story-echo">
+      <view class="story-echo__title">本局关键选择</view>
+      <view>{{summary.highlight}}</view><view>{{summary.explanation}}</view>
+      <view wx:if="{{summary.suggestion}}">{{summary.suggestion}}</view>
+    </view>
     <view class="result__dim" wx:for="{{summary.sixDim}}" wx:key="key">
       <text class="result__dim-name">{{item.name}}</text>
       <text class="result__dim-score">{{item.score}}</text>

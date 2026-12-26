@@ -1428,6 +1428,7 @@ function crossRunFeedback(sum) {
 }
 
 async function showResult(sum) {
+  showMenuButton(false);
   const slot = sum.tutorialRun ? RUN_SAVE_TUTORIAL_KEY : RUN_SAVE_KEY;
   const saved = loadRun(slot);
   if (saved?.state?.runId && saved.state.runId === sum.state?.runId) clearRun(slot);
@@ -1507,6 +1508,12 @@ async function showResult(sum) {
     </div>
     <div class="end-scroll-seal" aria-label="印章：${esc(scroll.seal || '此卷已成')}">${esc(scroll.seal || '此卷已成')}</div>
   </article>` : '';
+  const play = sum.recap?.play;
+  const highlight = play ? `<section class="run-recap paper">
+    <h3>本局关键选择</h3>
+    <p>${esc(play.line)}</p><p>${esc(play.explanation)}</p>
+    ${sum.recap.suggestion ? `<p class="recap-suggestion">${esc(sum.recap.suggestion)}</p>` : ''}
+  </section>` : '';
   const crossRunBlock = isTutorialResult ? '' : crossRunFeedback(sum);
   const masteryBlockHtml = isTutorialResult ? '' : masteryBlock;
   const unlockBlockHtml = isTutorialResult ? '' : unlockBlock;
@@ -1530,6 +1537,7 @@ async function showResult(sum) {
       </div>
       <div class="result-body">
         ${endScrollBlock}
+        ${highlight}
         <div class="result-radar paper">
           <div style="font-size:15px;letter-spacing:.16em;color:var(--mo-2);margin-bottom:8px">六维才学</div>
           ${radarSVG(st.attrs || {})}
@@ -1541,21 +1549,26 @@ async function showResult(sum) {
           ${unlockBlockHtml}
           ${masteryBlockHtml}
           ${tutorialNote}
-          ${crossRunBlock}
+          ${crossRunBlock ? `<details class="result-growth"><summary>查看跨局所得与下局变化</summary>${crossRunBlock}</details>` : ''}
         </div>
       </div>
       <div class="result-actions">
         ${isTutorialResult ? '' : '<button class="btn btn-ink" data-shot>生成成绩图</button>'}
         ${isTutorialResult ? '' : '<button class="btn btn-ink" data-album2>传世名篇</button>'}
-        <button class="btn btn-primary" data-again>${isTutorialResult ? '返回主菜单' : '再来一局'}</button>
-        ${isTutorialResult ? '<button class="btn btn-ink" data-again2>再练一局</button>' : ''}
+        <button class="btn btn-ink" data-again>主菜单</button>
+        ${isTutorialResult ? '' : '<button class="btn btn-primary" data-switch-school>换派再来</button>'}
+        ${isTutorialResult ? '<button class="btn btn-primary" data-again2>再练一局</button>' : ''}
       </div>
     </div>`;
 
   resultEl.classList.add('on');
   resultEl.querySelector('[data-again]').addEventListener('click', () => openMainMenu());
+  resultEl.querySelector('[data-switch-school]')?.addEventListener('click', () => {
+    const next = cfg.schools.find(school => school.id !== st.school?.id);
+    openSchoolScreen({selected:next?.id});
+  });
   const again2 = resultEl.querySelector('[data-again2]');
-  if (again2) again2.addEventListener('click', () => { if (game && game.s && game.s.tutorial) endOnboardingTutorial(); openOnboardingHub(); });
+  if (again2) again2.addEventListener('click', () => openSchoolScreen({tutorial:true}));
   resultEl.querySelector('[data-album2]')?.addEventListener('click', () =>
     albumUI.openAlbum({ onBack: () => {} }));
   resultEl.querySelector('[data-shot]')?.addEventListener('click', () => albumUI.openScoreCard(sum));
