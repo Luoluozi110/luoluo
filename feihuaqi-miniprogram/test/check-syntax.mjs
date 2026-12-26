@@ -1,72 +1,57 @@
-// 文心棋小程序 · 入口
+// 全量语法核验
+// 工程统一使用 ES Module，node --check 对 .js 按 CommonJS 解析会误报，
+// 因此先生成 .mjs 镜像（只换扩展名，不改内容），再逐个校验语法。
 //
-// 全工程统一 ES Module 语法，避免 require / import 混用带来的编译歧义。
-import storage from './utils/storage.js';
-import { ensureEnv, silent } from './utils/cloud.js';
+// 用法：node test/check-syntax.mjs
 
-// 在业务代码执行前把 localStorage 挂到全局，
-// 使从 H5 搬来的引擎存档逻辑（album.js / save.js 等）无需任何改动即可工作。
-if (typeof globalThis.localStorage === 'undefined') {
-  globalThis.localStorage = storage;
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, '..');
+const tmp = join(here, '.check');
+
+const SCAN_DIRS = ['pages', 'utils', 'engine', 'pkg-codex', 'pkg-meta', 'pkg-side', 'cloudfunctions'];
+const ROOT_FILES = ['app.js'];
+
+function walk(dir, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) walk(p, out);
+    else if (name.endsWith('.js')) out.push(p);
+  }
+  return out;
 }
 
-// 主包配置不再逐个 require JSON：scripts/build-engine.mjs 已把
-// config/*.json 编译成 engine/embed-config.js（纯 ES Module），由 engine-runtime 统一装配。
+const files = [];
+for (const d of SCAN_DIRS) walk(join(root, d), files);
+for (const f of ROOT_FILES) {
+  const p = join(root, f);
+  if (existsSync(p)) files.push(p);
+}
 
-App({
-  globalData: {
-    openid: '',
-    user: null,
-    // 对局运行时引用。刻意不放进任何 Page 的 data，避免被 setData 序列化。
-    engine: null,
-    // 渠道来源，由分享卡片的 scene 解析而来，用于裂变归因
-    channel: 'direct',
-    cloudReady: false,
-  },
+if (!existsSync(tmp)) mkdirSync(tmp, { recursive: true });
 
-  onLaunch(options) {
-    this.globalData.channel = this.parseScene(options);
-    ensureEnv();
-    this.login();
-  },
+let failed = 0;
+let checked = 0;
+for (const file of files) {
+  const rel = relative(root, file).replace(/\\/g, '/');
+  const mirror = join(tmp, rel.replace(/\//g, '__').replace(/\.js$/, '.mjs'));
+  const code = readFileSync(file, 'utf8');
+  writeFileSync(mirror, code, 'utf8');
+  const r = spawnSync(process.execPath, ['--check', mirror], { encoding: 'utf8' });
+  checked++;
+  if (r.status !== 0) {
+    failed++;
+    console.error(`✗ ${rel}\n  ${(r.stderr || '').split('\n').slice(0, 4).join('\n  ')}`);
+  }
+}
 
-  onShow(options) {
-    // 从分享卡片进入时，scene 在 onShow 才能稳定拿到
-    if (options && options.scene) {
-      this.globalData.channel = this.parseScene(options);
-    }
-  },
-
-  // scene 编码：1047/1048/1049 为分享入口，1001 为主入口，其余按渠道码透传
-  parseScene(options) {
-    if (!options) return 'direct';
-    const scene = options.scene;
-    if (scene === 1047 || scene === 1048 || scene === 1049) return 'share';
-    if (scene === 1001) return 'direct';
-    if (options.query && options.query.ch) return String(options.query.ch);
-    return scene ? 'scene_' + scene : 'direct';
-  },
-
-  login() {
-    const cached = storage.getItem('openid');
-    if (cached) {
-      this.globalData.openid = cached;
-      this.globalData.cloudReady = true;
-      return Promise.resolve(cached);
-    }
-    return silent('authLogin', { channel: this.globalData.channel })
-      .then((res) => {
-        if (!res || !res.openid) return null;
-        this.globalData.openid = res.openid;
-        this.globalData.user = res.user || null;
-        this.globalData.cloudReady = true;
-        storage.setItem('openid', res.openid);
-        return res.openid;
-      })
-      .catch(() => {
-        // 登录失败只影响榜单与云存档，不阻断单机玩法
-        this.globalData.cloudReady = false;
-        return null;
-      });
-  },
-});
+console.log(`语法核验：${checked - failed}/${checked} 通过`);
+if (failed) {
+  console.error(`${failed} 个文件存在语法错误`);
+  process.exit(1);
+}

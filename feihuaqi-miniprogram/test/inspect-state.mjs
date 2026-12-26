@@ -1,46 +1,39 @@
-// 静默登录：换取 openid 并建立用户档案
-// 设计要点：不调用 wx.getUserProfile，不做任何授权弹窗。
-// 首版只拿 openid，昵称与头像等用户主动填写时再补齐，避免隐私协议审核风险。
+// 打印对局状态的字段结构，用于确定「视图模型」要投影哪些字段。
+// 用法：先 node test/smoke-run.mjs 生成 .tmp，再 node test/inspect-state.mjs
 
-const cloud = require('wx-server-sdk');
-cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
-const db = cloud.database();
-const _ = db.command;
+import { stage } from './_stage.mjs';
 
-exports.main = async (event) => {
-  const wxContext = cloud.getWXContext();
-  const openid = wxContext.OPENID;
-  if (!openid) {
-    return { code: 401, message: '无法获取用户标识' };
-  }
+const loader = await stage();
+const load = (rel) => loader.load(rel);
 
-  const now = Date.now();
-  const users = db.collection('users');
+const { Game } = await load('engine/game.js');
+const { normalizeConfig } = await load('engine/config.js');
+const { RAW_CONFIG } = await load('engine/embed-config.js');
+const { createUiAdapter } = await load('utils/ui-adapter.js');
 
-  try {
-    const exist = await users.where({ openid }).limit(1).get();
-    if (exist.data.length) {
-      const user = exist.data[0];
-      await users.doc(user._id).update({
-        data: { lastActiveAt: now, activeDays: _.inc(0) },
-      });
-      return { code: 0, openid, user };
-    }
+const cfg = normalizeConfig(JSON.parse(JSON.stringify(RAW_CONFIG)));
+const ui = createUiAdapter({ autoAnswer: true, sink: () => {} });
+const game = new Game(cfg, ui, Math.random);
+const s = game.start((cfg.schools[0] || {}).id, { loadout: [], name: '试笔' });
 
-    const doc = {
-      openid,
-      nickname: '',
-      title: '',
-      school: '',
-      channel: event.channel || 'direct',
-      createdAt: now,
-      lastActiveAt: now,
-      bestScore: 0,
-    };
-    const added = await users.add({ data: doc });
-    return { code: 0, openid, user: Object.assign({ _id: added._id }, doc) };
-  } catch (err) {
-    console.error('[authLogin] failed', err);
-    return { code: 500, message: '登录失败' };
-  }
-};
+console.log('--- state 顶层字段 ---');
+console.log(Object.keys(s).sort().join(', '));
+console.log('\n--- 关键标量 ---');
+for (const k of ['turn', 'lap', 'phase', 'inspiration', 'inspirationMax', 'cellId', 'pos', 'routeIndex', 'over', 'endReason', 'playerName']) {
+  console.log(`${k} = ${JSON.stringify(s[k])}`);
+}
+console.log('\n--- attrs ---');
+console.log(JSON.stringify(s.attrs));
+console.log('\n--- battle ---');
+console.log(JSON.stringify(s.battle));
+console.log('\n--- school ---');
+console.log(JSON.stringify({ id: s.school && s.school.id, name: s.school && s.school.name, homeManner: s.school && s.school.homeManner }));
+console.log('\n--- progress() ---');
+console.log(JSON.stringify(game.progress()));
+console.log('\n--- currentCell() ---');
+console.log(JSON.stringify(game.currentCell()));
+console.log('\n--- 推进 6 回合后 ---');
+for (let i = 0; i < 6; i++) await game.playTurn();
+console.log(`turn=${game.s.turn} inspiration=${game.s.inspiration} phase=${game.s.phase}`);
+console.log('attrs=' + JSON.stringify(game.s.attrs));
+console.log('currentCell=' + JSON.stringify(game.currentCell()));
