@@ -196,7 +196,7 @@ Page({
     if (evt.type === 'result') {
       this.feedback?.play(['jinbang','taoyuan'].includes(evt.summary?.reason)?'win':'lose');
       this.setData({ summary: projectSummary(evt.summary), dialog: null, resumed: false });
-      this.submitScore(evt.summary);
+      if (!evt.summary.alreadySettled && !evt.summary.tutorialRun) this.submitScore(evt.summary);
       // 对局已结束，自动存档不再有续玩价值；留着反而会让「继续游戏」指向一局终局
       clearSavedRun();
     } else if (evt.type === 'toast') {

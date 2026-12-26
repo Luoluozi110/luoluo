@@ -83,7 +83,7 @@ export function normalizeOnboardingState(raw) {
 
 /** 参与序列化的运行时状态白名单 */
 const STATE_KEYS = [
-  'runId', 'masteryLevel', 'randomState',
+  'runId', 'masteryLevel', 'randomState', 'codexAtStart',
   'numericVersion', 'school', 'playerName', 'attrs', 'inspiration', 'inspirationMax',
   'passive', 'active', 'track', 'pos', 'branchId', 'branchIndex',
   'lap', 'routeIndex', 'ringId', 'phaseGateSeen', 'turn', 'phase', 'plannedMoveDice', 'sky', 'nextBattlePct', 'battle', 'events',
@@ -417,6 +417,10 @@ export function deserializeRun(rawObj, cfg) {
     if (k in st) out[k] = decodeValue(st[k]);
   }
 
+  if (typeof out.runId !== 'string' || !out.runId || out.runId.length > 96) {
+    out.runId = ['legacy', Number(obj.savedAt) || 0, st.school.id, st.turn].join('-').slice(0,96);
+  }
+
   // school：重新关联当前配置；找不到则回退第一个流派并告警
   const sch = (cfg.schools || []).find(x => x.id === (st.school && st.school.id));
   if (sch) out.school = sch;
@@ -739,12 +743,16 @@ export function listRuns({ tutorial = false } = {}) {
   return out;
 }
 
+export function discardRunFallback(slot) {
+  try { if (hasSS() && (!hasLS() || sessionStorage !== localStorage)) sessionStorage.removeItem(slot); } catch (_) {}
+  memorySlots.delete(slot);
+}
+
 /** 清除存档；不传 slot 则两槽都清 */
 export function clearRun(slot) {
   const slots = slot ? [slot] : [RUN_SAVE_KEY, RUN_SAVE_MANUAL_KEY];
   for (const s of slots) {
     if (hasLS()) { try { localStorage.removeItem(s); } catch (e) { /* ignore */ } }
-    if (hasSS()) { try { sessionStorage.removeItem(s); } catch (e) { /* ignore */ } }
-    memorySlots.delete(s);
+    discardRunFallback(s);
   }
 }

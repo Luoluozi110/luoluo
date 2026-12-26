@@ -14,6 +14,8 @@
  *   talentLevels: 对象，键为文心 id，值为该文心「历史最高等级」（跨局累计，供再次获得时继承）
  */
 
+import { progressStore, normalizeReceipts, claimProgress } from './progress-store.js';
+
 export const CODEX_KEY = 'feihua_codex';
 export const FOE_SEP = '|';
 export const CODEX_VERSION = 3;
@@ -29,24 +31,19 @@ export const CODEX_VERSION = 3;
  */
 
 /** 无 localStorage 时的内存兜底 */
-let memoryCodex = null;
-
-function hasLS() {
-  try {
-    return typeof localStorage !== 'undefined' && localStorage !== null;
-  } catch (e) {
-    return false;
-  }
-}
+const storage = progressStore(CODEX_KEY, normalizeCodex);
+export const codexTemporary = storage.temporary;
+export const discardCodexFallback = storage.discard;
 
 export function emptyCodex() {
-  return { v: CODEX_VERSION, foes: [], foeStats: {}, talents: [], synergies: [], foeCognition: {}, sky: [], talentLevels: {} };
+  return { v: CODEX_VERSION, receipts: [], foes: [], foeStats: {}, talents: [], synergies: [], foeCognition: {}, sky: [], talentLevels: {} };
 }
 
 /** 容错归一：坏数据不至于让游戏起不来 */
 export function normalizeCodex(raw) {
   const base = emptyCodex();
   if (!raw || typeof raw !== 'object') return base;
+  base.receipts = normalizeReceipts(raw.receipts);
   base.foes = Array.isArray(raw.foes) ? raw.foes.filter(x => typeof x === 'string') : [];
   base.talents = Array.isArray(raw.talents) ? raw.talents.filter(x => typeof x === 'string') : [];
   base.synergies = Array.isArray(raw.synergies) ? raw.synergies.filter(x => typeof x === 'string') : [];
@@ -86,14 +83,7 @@ export function normalizeCodex(raw) {
   return base;
 }
 
-export function loadCodex() {
-  if (!hasLS()) return memoryCodex ? normalizeCodex(memoryCodex) : emptyCodex();
-  try {
-    return normalizeCodex(JSON.parse(localStorage.getItem(CODEX_KEY) || 'null'));
-  } catch (e) {
-    return emptyCodex();
-  }
-}
+export function loadCodex() { return storage.read(); }
 
 /**
  * 教学局静默开关：tutorial 教学局期间的图鉴（对手/文心/羁绊/天象/战绩/认知/等级）一律不落跨局库，
@@ -105,14 +95,7 @@ export function codexSilent() { return _silent; }
 
 export function saveCodex(c) {
   if (_silent) return c;   // 教学局：任何图鉴持久化都忽略（读库仍走 loadCodex，本局内不展示假增量）
-  const s = normalizeCodex(c);
-  if (!hasLS()) { memoryCodex = s; return s; }
-  try {
-    localStorage.setItem(CODEX_KEY, JSON.stringify(s));
-  } catch (e) {
-    memoryCodex = s;
-  }
-  return s;
+  return storage.write(c);
 }
 
 export function foeKey(tierId, name) {
@@ -131,17 +114,31 @@ export function recordFoe(tierId, name) {
 }
 
 /** 记录一次对手战斗结果；跨局累计胜/平/负场次（发现进度独立于胜负） */
+export function recordEncounter({runId, battle, foeId, name, result, weaknessHit}) {
+  if (_silent || !foeId || !name || !result) return false;
+  const c = loadCodex();
+  if (!claimProgress(c, runId, battle)) return false;
+  applyFoeResult(c, foeId, name, result);
+  applyCognition(c, foeId, result, weaknessHit);
+  saveCodex(c);
+  return true;
+}
+
 export function recordFoeResult(tierId, name, result) {
   if (!tierId || !name || !result) return false;
   const c = loadCodex();
+  applyFoeResult(c,tierId,name,result);
+  saveCodex(c);
+  return true;
+}
+
+function applyFoeResult(c, tierId, name, result) {
   const k = foeKey(tierId, name);
   const rec = c.foeStats[k] || { w: 0, d: 0, l: 0 };
   if (result === 'win') rec.w++;
   else if (result === 'draw') rec.d++;
   else rec.l++;
   c.foeStats[k] = rec;
-  saveCodex(c);
-  return true;
 }
 
 /** 读取某对手的累计战绩；未交锋返回全 0 */
@@ -160,6 +157,12 @@ export function getFoeStats(tierId, name) {
 export function recordFoeCognition(foeId, result, weaknessHit) {
   if (!foeId) return null;
   const c = loadCodex();
+  const response = applyCognition(c,foeId,result,weaknessHit);
+  saveCodex(c);
+  return response;
+}
+
+function applyCognition(c,foeId,result,weaknessHit) {
   const rec = c.foeCognition[foeId] || { level: 1, meets: 0, weaknessHits: 0 };
   rec.meets++;
   if (weaknessHit) rec.weaknessHits++;
@@ -169,7 +172,6 @@ export function recordFoeCognition(foeId, result, weaknessHit) {
   if (weaknessHit) rec.level = Math.max(rec.level, 3);
   rec.level = Math.max(1, Math.min(3, rec.level));
   c.foeCognition[foeId] = rec;
-  saveCodex(c);
   return { level: rec.level, meets: rec.meets, weaknessHits: rec.weaknessHits };
 }
 

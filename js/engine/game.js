@@ -6,6 +6,7 @@ import * as R from './rules.js?v=20260831firstrun1';
 import { createBattleDice, diceProfile } from './battle-dice.js';
 import { createRunRandom } from './run-random.js';
 import * as Album from './album.js';
+import { claimProgress } from './progress-store.js';
 import * as Codex from './codex.js';
 import { Reincarnate, REINCARNATE_KEY } from './reincarnate.js?v=20260831firstrun1';
 import * as NpcSelection from './npc-selection.js';
@@ -897,6 +898,7 @@ export class Game {
     this.s = {
       runId: [Date.now().toString(36), (++runSerial).toString(36), this.rand.snapshot?.().seed ?? 'custom'].join('-'),
       numericVersion: this.cfg.numericVersion,
+      codexAtStart: {talents:this._crossRunCodexBefore.talents, talentLevels:this._crossRunCodexBefore.talentLevels},
       school,
       // 运行类型：tutorial=true 为入门卷教学局——强制开启教学提示、写独立存档槽、不提交跨局进度。
       tutorial: opts.tutorial === true,
@@ -1144,6 +1146,7 @@ export class Game {
     const ids = Array.isArray(this.s.loadout) ? this.s.loadout : [];
     if (!ids.length) return [];
     const store = Album.loadStore();
+    if (this.s.schoolState?.battleSeq && !claimProgress(store,this.s.runId,this.s.schoolState.battleSeq)) return [];
     store.progress = Album.normalizeAlbumProgressMap(store.progress);
     const changes = [];
     for (const id of ids) {
@@ -1179,6 +1182,7 @@ export class Game {
   rehydrate() {
     const s = this.s;
     if (!s) return;
+    this._crossRunCodexBefore = Array.isArray(s.codexAtStart?.talents) ? s.codexAtStart : Codex.loadCodex();
     if (s.randomState) {
       this.rand = createRunRandom(s.randomState.seed).restore(s.randomState);
       delete s.randomState;
@@ -3640,10 +3644,10 @@ export class Game {
     const n0 = session.npc;
     const foeId = stableFoeId(n0);
     if (!s.tutorial && n0 && n0.name) {
-      Codex.recordFoeResult(foeId, n0.name, out.result);
       // 图鉴认知升级（未识→相识→察意→破招）：本场命中破绽则推进「破招」认知
       const mechHit = !!(out.mech && out.mech.wea && out.mech.wea.hit);
-      Codex.recordFoeCognition(foeId, out.result, mechHit);
+      Codex.recordEncounter({runId:s.runId, battle:schoolState.battleSeq, foeId,
+        name:n0.name, result:out.result, weaknessHit:mechHit});
     }
 
     // 「科场风起」只翻倍灵感奖惩，不翻倍属性奖励——属性翻倍是 Round 2 雪球的主源之一
@@ -4220,28 +4224,12 @@ export class Game {
       summary.newUnlocks = summary.newUnlocks || [];
       summary.albumStore = null;
     }
-    // 流派熟练度：结算后按本局结果累加（完成即加、通关/文宗额外）（教学局不累计）
-    try {
-      const st = s;
-      const runForMastery = {
-        reachedEnd: !!st.reachedEnd,
-        wenzong: !!(summary.grade && summary.grade.id === 'wenzong'),
-        schoolId: st.school && st.school.id
-      };
-      if (!st.tutorial) {
-        const mres = Album.addMasteryXp(
-          Album.loadStore(), runForMastery.schoolId, runForMastery
-        );
-        if (mres) {
-          summary.mastery = mres;
-          if (mres.leveledUp) this.push(`流派造诣精进：${Album.masteryLevelName(mres.after.level)}！`);
-        }
-      }
-    } catch (e) { /* 熟练度累计失败不阻断结算 */ }
+    if (summary.mastery?.leveledUp) this.push('流派造诣精进：' + Album.masteryLevelName(summary.mastery.after.level) + '！');
+    summary.progressTemporary = !!summary.albumError || Album.albumTemporary() || Codex.codexTemporary();
     summary.crossRun = this.crossRunSummary(summary);
     // 通关（金榜题名）→ 提交分数到云端排行榜（解耦：由 app.js 注入 onVictory）。
     // 第三参透传 summary，便于 onVictory 按 onboardingRun 过滤入门卷成绩。
-    if (['jinbang', 'taoyuan', 'secret_loss'].includes(summary.reason) && typeof this.onVictory === 'function' && !s.tutorial) {
+    if (['jinbang', 'taoyuan', 'secret_loss'].includes(summary.reason) && typeof this.onVictory === 'function' && !s.tutorial && !summary.alreadySettled) {
       try { this.onVictory((s.playerName || '无名氏'), summary.total, summary); } catch (_) { /* 提交失败不阻断结算 */ }
     }
     await this.ui.showResult(summary);
@@ -4287,6 +4275,7 @@ export class Game {
     const cards = this.cfg.album || [];
     let store = Album.loadStore();
     try {
+      if (!claimProgress(store,s.runId)) return {albumStore:store, newUnlocks:[], alreadySettled:true};
       Album.mergeRun(store.stats, {
         battle: s.battle,
         events: s.events,
@@ -4299,8 +4288,12 @@ export class Game {
       });
       const newUnlocks = Album.findNewUnlocks(cards, store);
       for (const c of newUnlocks) store.unlocked.push(c.id);
+      // 造诣和本局收据与总战绩同一次写入，读同一份旧档不会再奖励一次。
+      const mastery = Album.addMasteryXp(store,s.school?.id,{
+        reachedEnd:!!s.reachedEnd, wenzong:summary.grade?.id === 'wenzong'
+      },{persist:false});
       store = Album.saveStore(store);
-      return { albumStore: store, newUnlocks };
+      return { albumStore: store, newUnlocks, mastery };
     } catch (e) {
       return { albumStore: store, newUnlocks: [], albumError: e.message };
     }

@@ -203,6 +203,8 @@ export function projectSummary(summary) {
   return {
     total: Number(summary.total) || 0,
     reason: summary.reason || '',
+    progressNotice: summary.alreadySettled ? '此局已计入战绩，重玩不重复增加造诣'
+      : summary.progressTemporary ? '本次成长仅暂存，退出后可能丢失' : '',
     reasonText: summary.reasonText || '对局结束',
     grade: summary.grade ? { id: summary.grade.id, name: summary.grade.name } : null,
     sixDim: Array.isArray(summary.sixDim)

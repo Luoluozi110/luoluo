@@ -303,6 +303,7 @@
     </view>
 
     <view class="result__total">总分 {{summary.total}}</view>
+    <view wx:if="{{summary.progressNotice}}" class="hud__warning">{{summary.progressNotice}}</view>
 
     <view class="result__dim" wx:for="{{summary.sixDim}}" wx:key="key">
       <text class="result__dim-name">{{item.name}}</text>

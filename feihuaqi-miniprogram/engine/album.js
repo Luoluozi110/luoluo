@@ -9,8 +9,9 @@
  * 内存存档，读写不报错，因此引擎可以无条件调用。
  */
 
-import { loadCodex, saveCodex } from './codex.js';
-import { clearRun, loadRun, replaceRun, RUN_SAVE_KEY, RUN_SAVE_MANUAL_KEY, validateRun } from './save.js';
+import { loadCodex, normalizeCodex, CODEX_KEY, discardCodexFallback } from './codex.js';
+import { progressStore, normalizeReceipts, replaceProgress } from './progress-store.js';
+import { discardRunFallback, loadRun, RUN_SAVE_KEY, RUN_SAVE_MANUAL_KEY, validateRun } from './save.js';
 
 export const ALBUM_KEY = 'feihua_album';
 export const SAVECODE_KEY = 'feihua_savecode';
@@ -215,7 +216,7 @@ export function masterySummary(entry) {
  * 就地修改 store.mastery[schoolId] 并存储，返回 { before, after, gained, leveledUp }。
  * 未知流派（保护性）：不写入，返回 null。
  */
-export function addMasteryXp(store, schoolId, run = {}) {
+export function addMasteryXp(store, schoolId, run = {}, {persist = true} = {}) {
   if (!store.mastery) store.mastery = emptyMastery();
   if (!schoolId || !store.mastery[schoolId]) return null;
   let xp = MASTERY_XP_FINISH;
@@ -224,7 +225,7 @@ export function addMasteryXp(store, schoolId, run = {}) {
   const before = masteryEntry(store.mastery[schoolId].xp);
   const newEntry = masteryEntry(before.xp + xp);
   store.mastery[schoolId] = newEntry;
-  saveStore(store);
+  if (persist) saveStore(store);
   return {
     before,
     after: newEntry,
@@ -234,7 +235,8 @@ export function addMasteryXp(store, schoolId, run = {}) {
 }
 
 /** 无 localStorage 时的内存兜底（Node 环境） */
-let memoryStore = null;
+const storage = progressStore(ALBUM_KEY,normalizeStore);
+export const albumTemporary = storage.temporary;
 
 function hasLS() {
   try {
@@ -246,7 +248,7 @@ function hasLS() {
 
 export function emptyStore() {
   return {
-    v: STORE_VERSION,
+    v: STORE_VERSION, receipts: [],
     stats: {
       games: 0, wins: 0, draws: 0, losses: 0,
       quizzes: 0, quizRight: 0, events: 0,
@@ -280,34 +282,19 @@ export function normalizeStore(raw) {
   base.loadout = Array.isArray(raw.loadout)
     ? raw.loadout.filter(x => typeof x === 'string' && base.unlocked.includes(x)).slice(0, LOADOUT_MAX)
     : [];
+  base.receipts = normalizeReceipts(raw.receipts);
   base.mastery = normalizeMastery(raw.mastery);
   base.progress = normalizeAlbumProgressMap(raw.progress);
   return base;
 }
 
-export function loadStore() {
-  if (!hasLS()) return memoryStore ? normalizeStore(memoryStore) : emptyStore();
-  try {
-    return normalizeStore(JSON.parse(localStorage.getItem(ALBUM_KEY) || 'null'));
-  } catch (e) {
-    return emptyStore();
-  }
-}
+export function loadStore() { return storage.read(); }
 
-export function saveStore(store) {
-  const s = normalizeStore(store);
-  if (!hasLS()) { memoryStore = s; return s; }
-  try {
-    localStorage.setItem(ALBUM_KEY, JSON.stringify(s));
-  } catch (e) {
-    memoryStore = s;
-  }
-  return s;
-}
+export function saveStore(store) { return storage.write(store); }
 
 export function resetStore() {
   if (hasLS()) { try { localStorage.removeItem(ALBUM_KEY); } catch (e) { /* ignore */ } }
-  memoryStore = null;
+  storage.discard();
   return emptyStore();
 }
 
@@ -431,14 +418,6 @@ function readReincarnate() {
   }
 }
 
-function saveReincarnate(value) {
-  if (!hasLS()) return;
-  try {
-    if (value == null) localStorage.removeItem(REINCARNATE_KEY);
-    else localStorage.setItem(REINCARNATE_KEY, JSON.stringify(value));
-  } catch (e) { /* ignore */ }
-}
-
 function saveCodeHistory(code) {
   if (hasLS()) { try { localStorage.setItem(SAVECODE_KEY, code); } catch (e) { /* ignore */ } }
 }
@@ -503,21 +482,22 @@ function parseCode(code) {
  */
 export function importCode(code) {
   const parsed = parseCode(code);
-  if (parsed.legacy) {
-    const store = saveStore(parsed.album);
-    saveCodeHistory(String(code || '').replace(/\s+/g, ''));
-    return { store, legacy: true, hasRun: false };
+  if (!hasLS()) throw new Error('本机存储不可用，无法完成导入');
+  const store = normalizeStore(parsed.album);
+  const entries = [[ALBUM_KEY,JSON.stringify(store)]];
+  if (!parsed.legacy) {
+    const {auto,manual} = parsed.runs;
+    const text = obj => obj == null ? null : JSON.stringify(obj);
+    entries.push([CODEX_KEY, text(normalizeCodex(parsed.codex))],
+      [REINCARNATE_KEY,text(parsed.reincarnate)], [RUN_SAVE_KEY,text(auto)], [RUN_SAVE_MANUAL_KEY,text(manual)]);
   }
-
-  const auto = parsed.runs.auto;
-  const manual = parsed.runs.manual;
-  if (auto && !replaceRun(auto, RUN_SAVE_KEY).ok) throw new Error('自动对局存档写入失败');
-  if (manual && !replaceRun(manual, RUN_SAVE_MANUAL_KEY).ok) throw new Error('手动对局存档写入失败');
-  if (!auto) clearRun(RUN_SAVE_KEY);
-  if (!manual) clearRun(RUN_SAVE_MANUAL_KEY);
-  const store = saveStore(parsed.album);
-  saveCodex(parsed.codex);
-  saveReincarnate(parsed.reincarnate);
+  replaceProgress(entries);
+  storage.discard();
+  if (!parsed.legacy) {
+    discardCodexFallback();
+    discardRunFallback(RUN_SAVE_KEY);
+    discardRunFallback(RUN_SAVE_MANUAL_KEY);
+  }
   saveCodeHistory(String(code || '').replace(/\s+/g, ''));
-  return { store, legacy: false, hasRun: !!(auto || manual) };
+  return {store, legacy:parsed.legacy, hasRun:!!(parsed.runs?.auto || parsed.runs?.manual)};
 }

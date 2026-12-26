@@ -1374,6 +1374,7 @@ async function loadGame(opts = {}) {
 
 /* ---------------------------------------------------- 结算屏 */
 function crossRunFeedback(sum) {
+  if (sum.alreadySettled) return '<section class="crossrun-feedback paper">此局已计入战绩，本次重玩不重复增加造诣。</section>';
   const cross = sum.crossRun || {};
   const st = sum.state || {};
   const school = st.school || {};
@@ -1413,11 +1414,11 @@ function crossRunFeedback(sum) {
       .map(key => `${ATTR_NAMES[key]} +${cross.reincarnate.attrs[key]}`);
     if (attrs.length) next.push(`传灯会在下一局开局额外带来：${attrs.join('、')}`);
   }
-  const gainedHtml = gained.length ? gained.map(text => `<li>${esc(text)}</li>`).join('') : '<li>本局跨局记录已保存。</li>';
+  const gainedHtml = gained.length ? gained.map(text => `<li>${esc(text)}</li>`).join('') : '<li>本局没有新增收录。</li>';
   const nextHtml = next.length ? next.map(text => `<li>${esc(text)}</li>`).join('') : '<li>继续积累熟练度，即可在下一局获得开局强化。</li>';
   return `
     <section class="crossrun-feedback paper">
-      <div class="crossrun-title">跨局所得 <span>已永久保存</span></div>
+      <div class="crossrun-title">跨局所得 <span>${sum.progressTemporary ? '仅暂存，请及时导出存档码' : '已保存到本机'}</span></div>
       <ul>${gainedHtml}</ul>
     </section>
     <section class="crossrun-feedback crossrun-next paper">
