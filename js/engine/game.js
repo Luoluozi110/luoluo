@@ -7,6 +7,7 @@ import * as Album from './album.js';
 import * as Codex from './codex.js';
 import { Reincarnate, REINCARNATE_KEY } from './reincarnate.js?v=20260831firstrun1';
 import * as NpcSelection from './npc-selection.js';
+import { eligibleTalents, synergyCandidates } from './talent-pool.js';
 import { stableFoeId } from './npc-selection.js';
 import { sideQuestBattleCopy, sideQuestPresentation, sideQuestTransition } from './sidequest-presentation.js';
 import * as EndScroll from './end-scroll.js?v=20260902endscroll1';
@@ -1348,7 +1349,7 @@ export class Game {
   }
 
   /** NPC 抽取与跨场历史委托给 npc-selection.js，保留 Game 公共方法兼容旧调用。 */
-  pickNpc(forPalace) { return NpcSelection.pickNpc(this, forPalace); }
+  pickNpc(forPalace, context) { return NpcSelection.pickNpc(this, forPalace, context); }
   _npcFromPick(tier, pick) { return NpcSelection.npcFromPick(tier, pick); }
   _mechHistoryForNpc(npcId) { return NpcSelection.mechHistoryForNpc(this.s, npcId); }
   _strategyChangedSinceLast(npc, style, manner) { return NpcSelection.strategyChangedSinceLast(this.s, npc, style, manner); }
@@ -1661,29 +1662,7 @@ export class Game {
    * 后者只能经由指定奇遇——如「留人古寺」——的抉择获得）。
    */
   randomTalent(kind, excludeIds = []) {
-    const s = this.s;
-    const have = new Set([...s.passive, ...s.active].map(t => t.id));
-    for (const id of Array.isArray(excludeIds) ? excludeIds : []) if (id) have.add(id);
-    const ts = s.talentState || (s.talentState = { triggers: {}, flags: {} });
-    ts.flags = ts.flags || {};
-    const ownedCount = new Set([...s.passive, ...s.active].map(t => t.id)).size;
-    const eligible = t => {
-      const a = t.acquire || null;
-      if (!a) return true;                         // 旧文心完全沿用原随机池
-      if (a.minTurn != null && s.turn < Number(a.minTurn)) return false;
-      if (a.maxInspiration != null && s.inspiration > Number(a.maxInspiration)) return false;
-      if (a.minTalents != null && ownedCount < Number(a.minTalents)) return false;
-      if (a.minWins != null && (s.battle.win || 0) < Number(a.minWins)) return false;
-      if (a.phase && s.phase !== a.phase) return false;
-      if (a.excludeFlag && ts.flags[String(a.excludeFlag)]) return false;
-      return true;
-    };
-    const pool = this.cfg.talents.filter(t =>
-      !have.has(t.id)
-      && (!kind || t.kind === kind)
-      && !['album', 'sidequest'].includes(t.source)
-      && !(t.effect && t.effect.type === 'reincarnate')
-      && eligible(t));
+    const pool = eligibleTalents(this.cfg, this.s, kind, excludeIds);
     if (!pool.length) return null;
     return pool[Math.floor(this.rand() * pool.length)];
   }
@@ -1707,15 +1686,8 @@ export class Game {
   talentDropCandidates(count = 2) {
     const out = this.scenicTalentCandidates(count);
     if (!out.length || this.rand() >= .25) return out;
-    const have = new Set([...(this.s.passive || []), ...(this.s.active || [])].map(t => t.id));
-    const missing = [];
-    for (const sy of (this.cfg.synergies || [])) {
-      const absent = (sy.members || []).filter(id => !have.has(id));
-      if (absent.length === 1) missing.push(absent[0]);
-    }
-    const id = missing.find(x => !out.some(t => t.id === x));
-    const target = id && this.cfg.talentById && this.cfg.talentById.get(id);
-    if (target && !['album','sidequest'].includes(target.source) && (target.effect || {}).type !== 'reincarnate') out[out.length - 1] = target;
+    const choices = synergyCandidates(this.cfg, this.s, out);
+    if (choices.length) out[out.length - 1] = choices[Math.floor(this.rand() * choices.length)];
     return out;
   }
 
@@ -2208,8 +2180,9 @@ export class Game {
     let wins = 0;
     for (let i = 0; i < n; i++) {
       if (this.s.inspiration <= 0) { this.ui.toast('灵感枯竭，挑战中止'); break; }
+      const onboardingContext = NpcSelection.onboardingContext(this.s);
       const res = await this.doBattle({
-        npc: this.pickNpc(false),
+        npc: this.pickNpc(false, onboardingContext), onboardingContext,
         label: `${ev.name}·第 ${i + 1}/${n} 场`
       });
       if (res === 'win') wins++;
@@ -2596,15 +2569,7 @@ export class Game {
       if (!sideQuestClimax) await showGateAndLockLine();
       // 二次同步是故障自愈：阶段弹窗曾是唯一切圈入口，任何旧 UI/缓存路径都会留下外圈+透明棋子。
       if (typeof this.ui.syncStageRing === 'function') this.ui.syncStageRing(this.s);
-      const ob = this.s.onboarding;
-      const obEnabled = !!(ob && ob.enabled && !ob.disabledByPlayer);
-      const obCtx = obEnabled ? {
-        isGate: true,
-        phase: this.s.phase,
-        battleCount: ob ? ob.battleCount : 0,
-        isFirstXiucaiGate: this.s.phase === 'xiucai' && ob && !ob.firstGateCompleted,
-        isPalace: false
-      } : null;
+      const obCtx = NpcSelection.onboardingContext(this.s, {isGate: true});
       const tier = (this.cfg.npcs || []).find(n => n.id === gate.exam);
       const pick = tier ? NpcSelection.pickNpcFromTier(this, tier, { context: obCtx }) : this.pickNpc(false, obCtx);
       if (sideQuestClimax) {
@@ -2627,28 +2592,12 @@ export class Game {
     }
     if (this.s.sideQuest && this.s.sideQuest.stage === 'climax') {
       // 先按原规则抽取本应遭遇的对手，再以其档位总预算等比投影到支线高潮角色。
-      const ob = this.s.onboarding;
-      const obEnabled = !!(ob && ob.enabled && !ob.disabledByPlayer);
-      const obCtx = obEnabled ? {
-        isGate: false,
-        phase: this.s.phase,
-        battleCount: ob ? ob.battleCount : 0,
-        isFirstXiucaiGate: false,
-        isPalace: false
-      } : null;
+      const obCtx = NpcSelection.onboardingContext(this.s);
       const target = this.pickNpc(false, obCtx);
       await this.doSideQuestClimax(cell, target, obCtx);
       return;
     }
-    const ob = this.s.onboarding;
-    const obEnabled = !!(ob && ob.enabled && !ob.disabledByPlayer);
-    const obCtx = obEnabled ? {
-      isGate: false,
-      phase: this.s.phase,
-      battleCount: ob ? ob.battleCount : 0,
-      isFirstXiucaiGate: false,
-      isPalace: false
-    } : null;
+    const obCtx = NpcSelection.onboardingContext(this.s);
     const npc = this.pickNpc(false, obCtx);
     if (npc.stageForced) {
       this.push(`三力构筑应验，本阶段必遇「${npc.name}」`);
@@ -3862,7 +3811,7 @@ export class Game {
         if (out.result === 'lose' && !oc.isPalace) {
           const phase = oc.phase || s.phase || 'child';
           if (ob.lossAidUsedByPhase[phase] !== true) {
-            // 精确回补灵感 20：直接 addInspiration，不走任何正向倍率链（首败返还不受文心/流派放大）。
+            // 精确回补灵感 2：直接 addInspiration，不走任何正向倍率链（首败返还不受文心/流派放大）。
             this.addInspiration(2, '师友点拨');
             ob.lossAidUsedByPhase[phase] = true;
             session._lossAidGiven = 2;

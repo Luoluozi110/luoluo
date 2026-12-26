@@ -239,7 +239,18 @@ export function pickNpcFromTier(game, tier, { recordStageForce = true, context =
   return npcFromPick(tier, pick);
 }
 
-export function pickNpc(game, forPalace, context = null) {
+/** 快照与结算共享。连战逐场重读，首战与首门分别计数。 */
+export function onboardingContext(state, {isGate = false, isPalace = false} = {}) {
+  const ob = state.onboarding;
+  if (!ob?.enabled || ob.disabledByPlayer) return null;
+  return {
+    isGate, isPalace, phase: state.phase,
+    battleCount: Math.max(0, Number(ob.battleCount) || 0),
+    isFirstXiucaiGate: isGate && state.phase === 'xiucai' && !ob.firstGateCompleted
+  };
+}
+
+export function pickNpc(game, forPalace, context = onboardingContext(game.s, {isPalace: !!forPalace})) {
   const list = game.cfg.npcs || [];
   let tier;
   if (forPalace) {
@@ -249,7 +260,8 @@ export function pickNpc(game, forPalace, context = null) {
   } else {
     tier = tierForCurrentStage(game, list);
   }
-  return pickNpcFromTier(game, tier, { recordStageForce: !forPalace, context });
+  return pickNpcFromTier(game, tier, { recordStageForce: !forPalace,
+    context: forPalace ? { isPalace: true } : context });
 }
 
 export function mechHistoryForNpc(state, npcId) {
