@@ -5,7 +5,9 @@ import * as adaptive from './adaptive-score.js';
 
 const URL_THEME = new URL('../../assets/music/luomo-tinghua.mp3', import.meta.url);
 const MODE_KEY = 'fhq.audio.score';
-const sceneGain = {idle:.58,menu:.42,board:.36,reading:.22,battle:.50,palace:.41,final:.32,result:.48};
+// 按主题母带的实测电平分场景调节。仅改变主题源，音乐总线和音效仍遵循玩家偏好。
+// 行棋留给落子，论战给破招让位，揭榜在钟声后回升。短音触发的压低由 duck 统一处理。
+const sceneGain = {idle:.116,menu:.084,board:.082,reading:.044,battle:.095,palace:.082,final:.064,result:.19};
 let mode = 'adaptive';
 try { if (localStorage.getItem(MODE_KEY)==='theme') mode='theme'; } catch {}
 let scene='idle', stage=0, tension=0, running=false, ready=false, bound=false;
@@ -25,7 +27,7 @@ function audible() {
 function themeGain(immediate=false) {
   if (!output) return;
   const time=getAudioContext().currentTime;
-  const target=sceneGain[scene] + (scene==='battle' ? tension*.08 : 0);
+  const target=sceneGain[scene] + (scene==='battle' ? tension*.016 : 0);
   output.gain.cancelScheduledValues(time);
   output.gain.setValueAtTime(output.gain.value,time);
   output.gain.linearRampToValueAtTime(target,time+(immediate ? .08 : 1.1));

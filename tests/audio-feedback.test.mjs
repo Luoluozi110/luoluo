@@ -60,6 +60,7 @@ class FakeAudioContext {
   createBufferSource() {
     this.created.source++;
     const node = new Node();
+    this.latestSource = node;
     node.start = () => {};
     node.stop = () => {};
     return node;
@@ -184,6 +185,20 @@ await flush();
 const musicState=music.getMusicState();
 ok(themeRequests.length===3 && themeRequests.every(url=>url.endsWith('assets/music/luomo-tinghua.mp3')), '主题加载失败可重新打开，只发一次重试');
 ok(musicState.playing && musicState.scene==='battle' && musicState.tension===.8 && musicState.stage===3,'主题循环进入论战，保留阶段和张力');
+const themeNode=context.latestSource.connections[0];
+ok(context.latestSource.loop && themeNode.connections[0]===audio.getMusicBus(),'循环音源通过独立的场景增益进入音乐总线');
+const originalLevels=audio.getLevels();
+const sceneLevels={};
+for(const scene of ['idle','menu','reading','board','battle','palace','final','result']){
+  music.setScene(scene);
+  sceneLevels[scene]=themeNode.gain.value;
+  ok(themeNode.gain.value>0 && themeNode.gain.value<.25,scene+' 主题电平有界');
+}
+ok(sceneLevels.reading<sceneLevels.board && sceneLevels.board<sceneLevels.battle &&
+  sceneLevels.battle<sceneLevels.result,'阅读、行棋、论战与揭榜保持强弱层次');
+music.setScene('battle');music.setTension(0);
+ok(themeNode.gain.value<sceneLevels.battle,'主题张力变化只在论战微调电平');
+ok(JSON.stringify(originalLevels)===JSON.stringify(audio.getLevels()),'切场不改用户设置');
 audio.setVolume('music',35);
 audio.setVolume('sfx',0);
 ok(audio.play('finish')===false && music.getMusicState().playing,'只关音效不停止配乐');

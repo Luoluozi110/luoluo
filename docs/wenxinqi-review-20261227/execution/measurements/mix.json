@@ -1,0 +1,524 @@
+{
+  "controlCommit": "69b07c44b113973a20e44197e83be378ec9bc824",
+  "browser": "Edge 159.0.4402.78",
+  "before": {
+    "rate": 44100,
+    "sources": {
+      "js/ui/adaptive-score.js": "751a94f508cf65cc3b4dc1f5eed4dde85bbf91c1aa55cd5ce8002370d0afcddb",
+      "js/ui/audio.js": "6e3b464a1128ccbf43e57cb76b00d35e2bce085bb309144fdbcff1bacff952a2",
+      "js/ui/music.js": "22caebd6bec633a0ae331ebbf301f9afadef9438776507741d351d8b3ae1d8a9",
+      "assets/music/luomo-tinghua.mp3": "45b62e2c4e842ee8eeadf83ccd560391e2815f673bc1e83b2eb3f552de12387e",
+      "tests/build-listening.mjs": "6254bfdb3a36a1a9ee1152c9175eb58212a7c26e34eb482b69f405d1861b318d"
+    },
+    "cues": [
+      [
+        1.5,
+        "dice",
+        {
+          "value": 5
+        }
+      ],
+      [
+        2.25,
+        "move",
+        {
+          "index": 0
+        }
+      ],
+      [
+        3.15,
+        "move",
+        {
+          "index": 4,
+          "final": true
+        }
+      ],
+      [
+        6,
+        "paper"
+      ],
+      [
+        8.25,
+        "choice"
+      ],
+      [
+        12,
+        "scene",
+        "battle"
+      ],
+      [
+        12,
+        "meet"
+      ],
+      [
+        14.3,
+        "choice"
+      ],
+      [
+        16.4,
+        "dice",
+        {
+          "value": 5
+        }
+      ],
+      [
+        18.5,
+        "counter"
+      ],
+      [
+        20.7,
+        "dice",
+        {
+          "value": 1
+        }
+      ],
+      [
+        23.5,
+        "finish"
+      ],
+      [
+        26,
+        "scene",
+        "result"
+      ],
+      [
+        26.6,
+        "win"
+      ],
+      [
+        29.2,
+        "paper"
+      ],
+      [
+        32,
+        "brush"
+      ]
+    ],
+    "cuts": [
+      [
+        "行棋",
+        0,
+        12
+      ],
+      [
+        "论战",
+        12,
+        26
+      ],
+      [
+        "揭榜",
+        26,
+        38
+      ]
+    ],
+    "results": [
+      {
+        "mode": "adaptive",
+        "offset": 0,
+        "scenes": [
+          {
+            "name": "行棋",
+            "lufs": -37.33,
+            "peak": -15.19
+          },
+          {
+            "name": "论战",
+            "lufs": -34.45,
+            "peak": -15.16
+          },
+          {
+            "name": "揭榜",
+            "lufs": -28.72,
+            "peak": -13.59
+          }
+        ]
+      },
+      {
+        "mode": "theme",
+        "offset": 0,
+        "scenes": [
+          {
+            "name": "行棋",
+            "lufs": -30.29,
+            "peak": -15.23
+          },
+          {
+            "name": "论战",
+            "lufs": -21.56,
+            "peak": -12.54
+          },
+          {
+            "name": "揭榜",
+            "lufs": -22.06,
+            "peak": -12.38
+          }
+        ]
+      },
+      {
+        "mode": "theme",
+        "offset": 38,
+        "scenes": [
+          {
+            "name": "行棋",
+            "lufs": -26.62,
+            "peak": -14.22
+          },
+          {
+            "name": "论战",
+            "lufs": -22.48,
+            "peak": -13.32
+          },
+          {
+            "name": "揭榜",
+            "lufs": -21.82,
+            "peak": -12.86
+          }
+        ]
+      },
+      {
+        "mode": "theme",
+        "offset": 76,
+        "scenes": [
+          {
+            "name": "行棋",
+            "lufs": -24.25,
+            "peak": -13.2
+          },
+          {
+            "name": "论战",
+            "lufs": -23.37,
+            "peak": -12.44
+          },
+          {
+            "name": "揭榜",
+            "lufs": -21.88,
+            "peak": -12.66
+          }
+        ]
+      },
+      {
+        "mode": "theme",
+        "offset": 19,
+        "scenes": [
+          {
+            "name": "行棋",
+            "lufs": -24.72,
+            "peak": -12.93
+          },
+          {
+            "name": "论战",
+            "lufs": -21.93,
+            "peak": -11.77
+          },
+          {
+            "name": "揭榜",
+            "lufs": -27.04,
+            "peak": -12.92
+          }
+        ]
+      },
+      {
+        "mode": "theme",
+        "offset": 57,
+        "scenes": [
+          {
+            "name": "行棋",
+            "lufs": -24.4,
+            "peak": -13.84
+          },
+          {
+            "name": "论战",
+            "lufs": -20.93,
+            "peak": -13.12
+          },
+          {
+            "name": "揭榜",
+            "lufs": -22.99,
+            "peak": -11.79
+          }
+        ]
+      },
+      {
+        "mode": "theme",
+        "offset": 95,
+        "scenes": [
+          {
+            "name": "行棋",
+            "lufs": -25.4,
+            "peak": -12.22
+          },
+          {
+            "name": "论战",
+            "lufs": -22.59,
+            "peak": -11.8
+          },
+          {
+            "name": "揭榜",
+            "lufs": -23.71,
+            "peak": -13.61
+          }
+        ]
+      }
+    ]
+  },
+  "after": {
+    "rate": 44100,
+    "sources": {
+      "js/ui/adaptive-score.js": "751a94f508cf65cc3b4dc1f5eed4dde85bbf91c1aa55cd5ce8002370d0afcddb",
+      "js/ui/audio.js": "6e3b464a1128ccbf43e57cb76b00d35e2bce085bb309144fdbcff1bacff952a2",
+      "js/ui/music.js": "3f68ab81d0d6b9000f4ed3079ff9f822cbb2e1c3780d7f7f1160374d0953c751",
+      "assets/music/luomo-tinghua.mp3": "45b62e2c4e842ee8eeadf83ccd560391e2815f673bc1e83b2eb3f552de12387e",
+      "tests/build-listening.mjs": "6254bfdb3a36a1a9ee1152c9175eb58212a7c26e34eb482b69f405d1861b318d"
+    },
+    "cues": [
+      [
+        1.5,
+        "dice",
+        {
+          "value": 5
+        }
+      ],
+      [
+        2.25,
+        "move",
+        {
+          "index": 0
+        }
+      ],
+      [
+        3.15,
+        "move",
+        {
+          "index": 4,
+          "final": true
+        }
+      ],
+      [
+        6,
+        "paper"
+      ],
+      [
+        8.25,
+        "choice"
+      ],
+      [
+        12,
+        "scene",
+        "battle"
+      ],
+      [
+        12,
+        "meet"
+      ],
+      [
+        14.3,
+        "choice"
+      ],
+      [
+        16.4,
+        "dice",
+        {
+          "value": 5
+        }
+      ],
+      [
+        18.5,
+        "counter"
+      ],
+      [
+        20.7,
+        "dice",
+        {
+          "value": 1
+        }
+      ],
+      [
+        23.5,
+        "finish"
+      ],
+      [
+        26,
+        "scene",
+        "result"
+      ],
+      [
+        26.6,
+        "win"
+      ],
+      [
+        29.2,
+        "paper"
+      ],
+      [
+        32,
+        "brush"
+      ]
+    ],
+    "cuts": [
+      [
+        "行棋",
+        0,
+        12
+      ],
+      [
+        "论战",
+        12,
+        26
+      ],
+      [
+        "揭榜",
+        26,
+        38
+      ]
+    ],
+    "results": [
+      {
+        "mode": "adaptive",
+        "offset": 0,
+        "scenes": [
+          {
+            "name": "行棋",
+            "lufs": -37.33,
+            "peak": -15.19
+          },
+          {
+            "name": "论战",
+            "lufs": -34.45,
+            "peak": -15.16
+          },
+          {
+            "name": "揭榜",
+            "lufs": -28.72,
+            "peak": -13.59
+          }
+        ]
+      },
+      {
+        "mode": "theme",
+        "offset": 0,
+        "scenes": [
+          {
+            "name": "行棋",
+            "lufs": -39.19,
+            "peak": -15.19
+          },
+          {
+            "name": "论战",
+            "lufs": -34.09,
+            "peak": -14.55
+          },
+          {
+            "name": "揭榜",
+            "lufs": -29.14,
+            "peak": -13.16
+          }
+        ]
+      },
+      {
+        "mode": "theme",
+        "offset": 38,
+        "scenes": [
+          {
+            "name": "行棋",
+            "lufs": -36.77,
+            "peak": -15.21
+          },
+          {
+            "name": "论战",
+            "lufs": -34.64,
+            "peak": -15.45
+          },
+          {
+            "name": "揭榜",
+            "lufs": -28.99,
+            "peak": -13.29
+          }
+        ]
+      },
+      {
+        "mode": "theme",
+        "offset": 76,
+        "scenes": [
+          {
+            "name": "行棋",
+            "lufs": -35.96,
+            "peak": -14.98
+          },
+          {
+            "name": "论战",
+            "lufs": -35.03,
+            "peak": -15.07
+          },
+          {
+            "name": "揭榜",
+            "lufs": -29.07,
+            "peak": -13.43
+          }
+        ]
+      },
+      {
+        "mode": "theme",
+        "offset": 19,
+        "scenes": [
+          {
+            "name": "行棋",
+            "lufs": -36.48,
+            "peak": -15.39
+          },
+          {
+            "name": "论战",
+            "lufs": -34.26,
+            "peak": -14.35
+          },
+          {
+            "name": "揭榜",
+            "lufs": -31.23,
+            "peak": -13.31
+          }
+        ]
+      },
+      {
+        "mode": "theme",
+        "offset": 57,
+        "scenes": [
+          {
+            "name": "行棋",
+            "lufs": -36.06,
+            "peak": -15.55
+          },
+          {
+            "name": "论战",
+            "lufs": -33.86,
+            "peak": -14.88
+          },
+          {
+            "name": "揭榜",
+            "lufs": -29.61,
+            "peak": -12.82
+          }
+        ]
+      },
+      {
+        "mode": "theme",
+        "offset": 95,
+        "scenes": [
+          {
+            "name": "行棋",
+            "lufs": -36.88,
+            "peak": -14.3
+          },
+          {
+            "name": "论战",
+            "lufs": -34.55,
+            "peak": -15.2
+          },
+          {
+            "name": "揭榜",
+            "lufs": -29.85,
+            "peak": -13.62
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,5 +1,6 @@
 // 用项目已有的两套配乐和实际总线渲染同一组操作。仅在单独的测试页面内控制时钟。
 // PLAYWRIGHT_CHANNEL=msedge FFMPEG=... node tests/build-listening.mjs [--check]
+// --measure <file.json> 在主题曲的六个位置重复同组操作，测量游戏混音。不会改写试听页。
 // --check 只校验已生成文件、源内容指纹和响度，不重写，也不需要 FFmpeg。
 import {readFileSync,writeFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
@@ -31,14 +32,22 @@ const pack=data=>template.replace(marker,()=>JSON.stringify(data).replaceAll('<'
 const rate=44100;
 const length=cuts.at(-1)[2];
 
-async function render(visit,mode){
+async function render(visit,mode,startAt=0){
   let pcm;
   await visit(375,667,async page=>{
     await page.route('**/listening-sandbox.html',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>音频渲染</title>'}));
     await page.goto(new URL('/listening-sandbox.html',page.url()).href);
-    const stats=await page.evaluate(async({rate,length,mode,cues})=>{
+    const stats=await page.evaluate(async({rate,length,mode,cues,startAt})=>{
       localStorage.setItem('fhq.audio.score',mode);
       const ctx=new OfflineAudioContext(2,rate*length,rate);
+      if(startAt){
+        // 只平移这一台离线渲染器的循环音源，用同一组音效检查曲内不同位置。
+        const start=AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start=function(...args){
+          if(this.loop)args[1]=(Number(args[1])||0)+startAt;
+          return start.apply(this,args);
+        };
+      }
       // OfflineAudioContext 每次暂停时钟后再调用正式音频接口。只替换测试页的计时来源。
       const timers=new Map();
       let id=0,stamp=0,seed=42;
@@ -93,7 +102,7 @@ async function render(visit,mode){
       for(let i=0;i<left.length;i++){combined[i*2]=left[i];combined[i*2+1]=right[i];}
       window.mix=new Uint8Array(combined.buffer);
       return {used,size:mix.length,timers:timers.size};
-    },{rate,length,mode,cues});
+    },{rate,length,mode,cues,startAt});
     assert.deepEqual(stats,{used:cues.length,size:rate*length*8,timers:0});
     const chunks=[];
     for(let offset=0;offset<stats.size;offset+=512*1024){
@@ -160,7 +169,22 @@ function check(data){
   }
 }
 assert.equal(template.split(marker).length,2);
-if(process.argv.includes('--check')){
+if(process.argv.includes('--measure')){
+  const out=process.argv[process.argv.indexOf('--measure')+1];
+  assert.ok(out?.endsWith('.json'),'--measure 需要指定 JSON 输出文件');
+  const results=[];
+  await withBrowser(async visit=>{
+    // 前三点用于选取电平，后三点覆盖片段中间和整首循环接缝，检验外推结果。
+    const offsets=[0,38,76,19,57,95];
+    for(const [mode,offset] of [['adaptive',0],...offsets.map(t=>['theme',t])]){
+      const track=await render(visit,mode,offset);
+      const scenes=cuts.map(([name,from,to])=>({name,...meter(track.subarray(from*rate*8,to*rate*8),raw)}));
+      results.push({mode,offset,scenes});
+      console.log(mode,offset,scenes.map(x=>x.lufs+' LUFS / '+x.peak+' dBTP').join(' · '));
+    }
+  });
+  writeFileSync(out,JSON.stringify({rate,sources,cues,cuts,results},null,2)+'\n');
+}else if(process.argv.includes('--check')){
   const html=read(dest);
   const data=JSON.parse(html.match(/<script type="application\/json" id="mixes">([^\n]+)<\/script>/)[1]);
   check(data);
