@@ -18,6 +18,9 @@ s.dice.first(0);
 s.dice.append(1);
 const out=s.dice.finish(2);
 await g.settleBattle(s,out);
+g.ensureAbilityState().insight=8;
+const inquiry=await g.attemptSchoolTalentConversion();
+assert.ok(inquiry.ok);
 g.s.inspiration=0;
 const save=serializeRun(g);
 await withBrowser(visit=>matrix(visit,async(page,shot)=>{
@@ -28,6 +31,7 @@ await withBrowser(visit=>matrix(visit,async(page,shot)=>{
   await page.click('.unlock-overlay [data-ok]');
   await page.locator('.run-recap').waitFor();
   await page.waitForTimeout(1100);
+  assert.equal(await page.innerText('.run-recap .recap-inquiry'),inquiry.line);
   assert.equal(await page.locator('#menuBtn:visible').count(),0);
   assert.equal(await page.locator('.dim-grid .dim-row').count(),6);
   assert.ok((await page.innerText('.run-recap')).includes(out.receipt.explanation));

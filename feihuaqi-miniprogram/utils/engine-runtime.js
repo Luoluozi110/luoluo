@@ -208,6 +208,7 @@ export function projectSummary(summary) {
       : summary.progressTemporary ? '本次成长仅暂存，退出后可能丢失' : '',
     reasonText: summary.reasonText || '对局结束',
     grade: summary.grade ? { id: summary.grade.id, name: summary.grade.name } : null,
+    inquiries: summary.recap?.inquiries || [],
     highlight: summary.recap?.play?.line || '',
     explanation: summary.recap?.play?.explanation || '',
     suggestion: summary.recap?.suggestion || '',

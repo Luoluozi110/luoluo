@@ -37,3 +37,8 @@ export function synergyCandidates(cfg, state, offers) {
   return eligibleTalents(cfg, state, undefined, offers.map(t => t.id))
     .filter(t => oneAway.has(t.id));
 }
+
+// 统一候选下标契约。null、空串和 false 都不能被数值转换成第一枚。
+export function talentIndex(value, list) {
+  return Number.isInteger(value) && value >= 0 && value < list.length ? value : -1;
+}

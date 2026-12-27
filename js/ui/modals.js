@@ -1,3 +1,4 @@
+import { conversionLines } from '../engine/school-conversion.js';
 import { manageDialogFocus } from './dialog-focus.js';
 import { echoArt, echoCue } from './echo-art.js';
 import { talentEffectText } from '../engine/talent-text.js';
@@ -372,10 +373,11 @@ export class Modals {
       }).join('<br/><br/>')}</div>` : '';
       const conversion = typeof game.talentConversionStatus === 'function' ? game.talentConversionStatus() : null;
       const conversionBlock = conversion && conversion.enabled ? `
-        <hr class="hr-ink"/><h3>流派·问心转化</h3>
-        <div class="dianggu"><b>${esc(conversion.rule.label || '问心转化')}</b>：${esc(conversion.rule.desc || '以流派专属资源叩问文心。')}<br/>消耗 ${conversion.resourceName} ${conversion.cost}，${Math.round(conversion.chance * 100)}% 概率获得一次三选一机会；本局 ${conversion.record.attempts}/${conversion.maxAttempts} 次，本阶段 ${conversion.phaseUsed}/${conversion.phaseLimit} 次。</div>
-        <div class="opt-list"><button class="opt" data-talent-conversion ${conversion.available ? '' : 'disabled'}><b>${esc(conversion.rule.label || '问心转化')}</b><span>${conversion.available ? `投入 ${conversion.resourceName} ${conversion.cost}，叩问文心` : esc(conversion.reason)}</span></button></div>` : '';
-      const names = { study: '学力·成长', strategy: '思力·章法', manuscript: '笔力·稿本', records: '流派与记录' };
+        <h3>流派问心</h3>
+        <div class="dianggu">投入 ${conversion.cost} ${esc(conversion.resourceName)}，有 ${Math.round(conversion.chance * 100)}% 的机会出现候选。未抽中或放弃都不返还。<br/>本局 ${conversion.record.attempts}/${conversion.maxAttempts} 次，本阶段 ${conversion.phaseUsed}/${conversion.phaseLimit} 次。</div>
+        <div class="opt-list"><button class="opt" data-talent-conversion ${conversion.available ? "" : "disabled"}><b>${esc(conversion.rule.label || "问心转化")}</b><span>${conversion.available ? `${esc(conversion.resourceName)} ${conversion.amount} → ${conversion.amount - conversion.cost} · 成功后可从 ${conversion.candidateCount} 枚中择一` : esc(conversion.reason)}</span></button></div>
+        ${conversionLines(game.s).map(line=>`<p class="recap-inquiry">${esc(line)}</p>`).join("")}` : '';
+      const names = { study: '学力·成长', strategy: '思力·章法', manuscript: '笔力·稿本', records: conversion?.available ? '流派问心 · 可用' : '流派与记录' };
       const manuscriptCards = ['polish', 'publish', 'volume'].map(action => {
         const q = game.manuscriptQuote(action);
         const name = { polish: '润色', publish: '刊行', volume: '定卷' }[action];
@@ -394,7 +396,7 @@ export class Modals {
         <details><summary>研修规则</summary><p>可安排 ${fb.studySlots} 个方向；每场论战结算时，当前方向获得 ${fmt(fb.studyRate)} 研修进度。满 ${Number((game.abilityConfig().study || {}).progressNeed) || 75} 进度，属性 +1。</p></details>` : ''}
         ${section === 'strategy' ? `<h3>行文章法</h3><p>构思进度在进入新阶段时增加，不随每次掷骰增长。当前 ${fmt(fb.strategyRemainder)} 点余量保留到下阶段换算；构思点用于发动章法。</p><p><b>本阶段生效：</b>${esc(currentPlan.name || '未定章法')}</p><p><b>下阶段安排：</b>${esc(plans[a.strategy.nextPlan]?.name || currentPlan.name || '未定章法')}</p><p>选择后自动保存，下阶段生效。满足条件且构思足够时自动发动。</p><div class="opt-list">${Object.entries(plans).map(([id, p]) => `<button class="opt" data-strategy-plan="${id}" aria-pressed="${a.strategy.nextPlan === id}"><b>${esc(p.name || id)}${a.strategy.nextPlan === id ? ' · 下阶段已选' : ''}</b><span>${esc(p.desc || '')}${a.strategy.plan === id ? ' · 本阶段生效' : ''}</span></button>`).join('')}</div><details><summary>构思补充规则</summary><p>每阶段构思进度 +${fmt(fb.strategyIncome)}；当前换算余量 ${fmt(fb.strategyRemainder)}。阶段开始时按进度换算重新补充构思，最多 ${fb.strategyCap} 点；上阶段未用构思不累计。</p></details>` : ''}
         ${section === 'manuscript' ? `<h3>稿本用途</h3><p><b>成稿进度 ${fmt(a.manuscript.fragments)}/${game.manuscriptProgressNeed()}</b> · 满额转成稿页，稿页最多 ${fb.manuscriptCap} 页。</p><p>当前基础成稿进度 +${fmt(fb.manuscriptFragmentRate)}/战；胜负奖励与文心效果另计。</p>${manuscriptCards}` : ''}
-        ${section === 'records' ? `${conversionBlock}${inkHighlightsBlock}${latestMarks.length ? `<h3>最近修习</h3><p>${latestMarks.map(mark => `「${esc(mark.optionText || mark.questionId)}」→ ${esc(attrNames[mark.target] || mark.target)}`).join('<br>')}</p>` : '<p>暂无修习记录。</p>'}${(tc.nodes || []).length ? `<details><summary>技法进展</summary><p>${['shi','ci','lian'].map(k => `${attrNames[k]}经验 ${Number(a.technique.xp[k]) || 0}`).join(' · ')}</p></details>` : ''}` : ''}
+        ${section === 'records' ? `${conversionBlock}${inkHighlightsBlock}${latestMarks.length ? `<h3>最近修习</h3><p>${latestMarks.map(mark => `「${esc(mark.optionText || mark.questionId)}」→ ${esc(attrNames[mark.target] || mark.target)}`).join('<br>')}</p>` : conversionLines(game.s).length ? '' : '<p>暂无修习记录。</p>'}${(tc.nodes || []).length ? `<details><summary>技法进展</summary><p>${['shi','ci','lian'].map(k => `${attrNames[k]}经验 ${Number(a.technique.xp[k]) || 0}`).join(' · ')}</p></details>` : ''}` : ''}
         </div>`;
       box.querySelector('.ability-body').scrollTop = scroll;
       box.querySelectorAll('[data-section]').forEach(b => b.addEventListener('click', () => {
@@ -414,9 +416,14 @@ export class Modals {
       box.querySelectorAll('[data-manuscript]').forEach(b => b.addEventListener('click', () => {
         const action = b.dataset.manuscript; const r = game.spendManuscript(action); render(r.ok ? `已${{polish:'润色',publish:'刊行',volume:'定卷'}[action]}：消耗 ${r.cost} 稿页${r.refunded ? `，返还 ${r.refunded} 页` : ''}${action === 'publish' ? `，恢复 ${r.recovered} 灵感` : ''}。` : r.reason);
       }));
-      box.querySelector('[data-talent-conversion]')?.addEventListener('click', async () => {
-        const r = await game.attemptSchoolTalentConversion();
-        render(r.ok ? (r.reason || (r.talent ? `已收入「${r.talent.name}」。` : '问心转化已结算。')) : r.reason);
+      box.querySelector('[data-talent-conversion]')?.addEventListener('click', async event => {
+        event.currentTarget.disabled = true;
+        try {
+          const r = await game.attemptSchoolTalentConversion();
+          render(r.ok ? '' : r.reason);
+        } catch {
+          render('问心中断，请从主菜单继续上一份完整进度。');
+        }
       });
       box.querySelector('[data-close]').addEventListener('click', () => this.close(ov));
       if (focusKey) {
@@ -595,12 +602,12 @@ export class Modals {
       <div class="talent-card paper ${t.kind === 'active' ? 'act' : ''}">
         <div class="kind">${t.kind === 'active' ? `主动文心　消耗灵感 ${t.cost || 1}` : '被动文心　常驻生效'}　·　Lv ${level}/${maxLevel}</div>
         <h3>${esc(t.name)}</h3>
-        <div class="up-next-h" style="color:var(--zhu);margin-bottom:8px">✦ 已按当前等级完整生效</div>
+        <div class="up-next-h" style="color:var(--zhu);margin-bottom:8px">✦ ${meta.replace ? "持有已满，替换后生效" : "收取后按当前等级生效"}</div>
         <div class="efx">${talentEffectText(t)}</div>
         ${synergyHtml}
         <div class="dianggu">${esc(personalize(t.text || '', this.playerName))}</div>
         <div class="dianggu" style="margin-top:10px;color:var(--mo-3)">获得后可在右侧“文心”栏查看；点击已有文心，可查看当前等级、下一级效果与升级所需灵感。</div>
-        <div style="text-align:center;margin-top:16px"><button class="btn btn-primary" data-ok>收入囊中</button></div>
+        <div style="text-align:center;margin-top:16px"><button class="btn btn-primary" data-ok>${meta.replace ? "选择要替换的文心" : "收入囊中"}</button></div>
       </div>`);
     play('talent');
     await new Promise(r => ov.querySelector('[data-ok]').addEventListener('click', r));
@@ -843,21 +850,31 @@ export class Modals {
       const cards = list.map((t, i) => `
         <button class="scenic-pick-card talent-card paper ${t.kind === 'active' ? 'act' : ''}" data-i="${i}" type="button">
           <span class="scenic-pick-no">${i + 1}</span>
-          <span class="kind">${t.kind === 'active' ? `主动文心　消耗灵感 ${t.cost || 1}` : '被动文心　常驻生效'}</span>
+          <span class="kind">${t.kind === 'active' ? `主动 · 耗 ${t.cost || 1} 灵感` : '被动 · 常驻'}</span>
           <h3>${esc(t.name)}</h3>
           <span class="efx">${talentEffectText(t)}</span>
-          <span class="dianggu">${esc(personalize(t.text || '', this.playerName))}</span>
+          <span class="dianggu" hidden>${esc(personalize(t.text || '', this.playerName))}</span>
           <span class="scenic-pick-keep">选择此枚</span>
         </button>`).join('');
       const ov = this.open(`
         <div class="modal scroll-frame paper scenic-pick-modal">
-          <div class="mtitle" style="justify-content:center"><h2>${esc(meta.title || '访 胜 · 三签择一')}</h2></div>
+          <div class="mtitle" style="justify-content:center"><h2>${esc(meta.title || (count===3 ? '访 胜 · 三签择一' : `访 胜 · ${count} 枚候选`))}</h2></div>
           <hr class="hr-ink"/>
           <div class="scenic-pick-intro">${esc(meta.intro || (count === 3 ? '三张文心已现，请择一收入囊中；其余两张将自动弃置。' : `当前文心池仅余 ${count} 张，择一收入囊中；未选文心将自动弃置。`))}</div>
           <div class="scenic-pick-cost">${esc(meta.costText || `确认选择后消耗灵感 ${Number(meta.cost) || 0} 点`)}</div>
           <div class="scenic-pick-list">${cards}</div>
-          <div class="btn-row"><button class="btn btn-ink" data-cancel type="button">${esc(meta.cancelText || '暂不取签')}</button></div>
+          <div class="btn-row scenic-pick-actions">
+            <button class="btn btn-ink" data-pick-lore aria-expanded="false" type="button">展开典故</button>
+            <button class="btn btn-ink" data-cancel type="button">${esc(meta.cancelText || '暂不取签')}</button></div>
         </div>`, 'scenic-pick');
+      const lore = ov.querySelector('[data-pick-lore]');
+      lore.hidden = !list.some(t=>t.text);
+      lore.addEventListener('click',()=>{
+        const expanded = lore.getAttribute('aria-expanded')!=='true';
+        lore.setAttribute('aria-expanded',String(expanded));
+        lore.textContent = expanded ? '收起典故' : '展开典故';
+        for (const el of ov.querySelectorAll('.scenic-pick-card .dianggu')) el.hidden=!expanded;
+      });
       let done = false;
       const finish = value => {
         if (done) return;

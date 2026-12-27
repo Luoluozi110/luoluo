@@ -1566,9 +1566,11 @@ async function showResult(sum) {
     <div class="end-scroll-seal" aria-label="印章：${esc(scroll.seal || '此卷已成')}">${esc(scroll.seal || '此卷已成')}</div>
   </article>` : '';
   const play = sum.recap?.play;
-  const highlight = play ? `<section class="run-recap paper">
+  const inquiries = sum.recap?.inquiries || [];
+  const highlight = play || inquiries.length ? `<section class="run-recap paper">
     <h3>本局关键选择</h3>
-    <p>${esc(play.line)}</p><p>${esc(play.explanation)}</p>
+    ${play ? `<p>${esc(play.line)}</p><p>${esc(play.explanation)}</p>` : ''}
+    ${inquiries.map(line => `<p class="recap-inquiry">${esc(line)}</p>`).join('')}
     ${sum.recap.suggestion ? `<p class="recap-suggestion">${esc(sum.recap.suggestion)}</p>` : ''}
   </section>` : '';
   const crossRunBlock = isTutorialResult ? '' : crossRunFeedback(sum);

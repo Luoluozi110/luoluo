@@ -1,3 +1,4 @@
+import { conversionLines } from './school-conversion.js';
 import { STYLE_NAMES } from './rules.js';
 
 function count(value) {
@@ -41,5 +42,6 @@ export function runRecap(state) {
   } else if (added >= 2) {
     suggestion = `本局有 ${added} 场追加过骰子。下局试试诗，首骰较高时直接收笔，保住「一气」。`;
   }
-  return {play, suggestion};
+  const inquiries=conversionLines(state);
+  return inquiries.length ? {play, suggestion, inquiries} : {play, suggestion};
 }
