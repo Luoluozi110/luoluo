@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>文心棋 · 配乐盲听</title>
+<style>
+:root{--ink:#153e39;--paper:#fffaf0;--seal:#923b27;--brass:#ab8249;--dim:#65573f;--line:#d5c6aa;--serif:'Songti SC','STSong','SimSun','Source Han Serif SC',serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100dvh;color:var(--ink);font:16px/1.65 system-ui,sans-serif;background:repeating-linear-gradient(95deg,#ab874609 0 1px,transparent 1px 5px),#f3eddf}
+header{color:#fff5de;background:linear-gradient(107deg,#235750,#102f2b);border-bottom:4px solid #c5a065}
+header>div,main{width:min(100% - 32px,810px);margin:auto}
+header>div,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1,h2,h3,p{margin:0}
+h1,h2,h3,legend{font-family:var(--serif)}
+h1{display:flex;align-items:center;gap:12px;font-size:clamp(20px,5vw,26px);letter-spacing:.07em;line-height:1.3}
+h1 i{display:block;font:normal 17px/24px var(--serif);background:var(--seal);outline:1px solid #cd9559;border:1px solid #ffe5a7;width:26px;text-align:center;transform:rotate(-6deg)}
+header>div{padding:12px 0}
+a{color:inherit;font-size:14px;text-underline-offset:5px;display:inline-flex;min-height:44px;align-items:center}
+main{padding:clamp(18px,3.5vw,30px) 0 25px}
+nav{display:flex;gap:8px;margin-bottom:16px}
+button,select{font:inherit;color:inherit;cursor:pointer;min-height:46px;touch-action:manipulation;border:1px solid #9f9275;border-radius:7px;background:#fffbf2}
+button{padding:.5em .65em;font-weight:600}
+button:not(:disabled):hover{border-color:var(--seal);box-shadow:inset 0 0 0 1px #b59055}
+button:disabled{cursor:default;opacity:1;color:#695e49;background:#e7e1d4;border-color:#ccc1aa}
+:focus-visible{outline:3px solid #0e65a4;outline-offset:3px}
+header :focus-visible,.listen :focus-visible{outline-color:#ffda8d}
+nav button{flex:1;border-radius:0;border:0;border-bottom:2px solid var(--line);background:none;padding:0 4px;white-space:nowrap}
+nav button span{font:italic 18px Georgia,serif;margin-right:.35em}
+nav button[aria-current=step]{color:var(--seal);border-color:var(--seal)}
+nav button.done:after{content:' ✓'}
+section{background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 10px 30px #44310f0c}
+.listen{padding:clamp(17px,3.5vw,28px);color:#fff8e9;position:relative;isolation:isolate;background:linear-gradient(105deg,#113834,#24544d)}
+.land{position:absolute;right:0;top:0;width:min(69%,385px);height:auto;z-index:-1;opacity:.53}
+h2{font-size:clamp(25px,5vw,32px);line-height:1.3;letter-spacing:.06em}
+#scene:focus,#reveal:focus{outline:none}
+.listen .row{justify-content:flex-start;gap:15px}.listen small{font-size:14px;color:#ffe6af}
+.listen p{font-size:15px;margin:6px 0 15px;max-width:33em;text-shadow:0 1px 2px #102923}
+.pair{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+.pair button{position:relative;isolation:isolate;overflow:hidden;border:1px solid #f4dcb2;background:#fff7e5;color:var(--ink);text-align:left;display:grid;gap:0 10px;grid-template-columns:auto 1fr;align-items:center;padding:12px clamp(9px,2.7vw,20px) 14px}
+.pair b{font:normal clamp(28px,6.6vw,34px) Georgia,serif;color:var(--seal);grid-row:1/3}
+.pair strong{font-size:17px;line-height:1.5}
+.pair em{font:normal 13px/1.55 system-ui;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pair button:after{content:'';background:#a13b23;position:absolute;bottom:0;left:0;width:var(--percent,0);height:4px}
+.pair button[aria-pressed=true]{background:#fde7ba;box-shadow:inset 0 0 0 2px var(--brass)}
+#hint{font-size:14px;margin:11px 0 0;color:#f5e2bb;min-height:1.5em}
+.votes,#results{padding:clamp(16px,3.5vw,28px)}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+fieldset+fieldset{margin-top:17px}
+legend{font-size:clamp(17px,4vw,20px);font-weight:700;padding:0;margin-bottom:9px}
+.choices{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.choices.pref{grid-template-columns:repeat(3,1fr)}
+.choices button{font-size:15px;font-weight:500;padding:.3em .1em}
+.choices button[aria-pressed=true]{color:#fff8e7;background:#194640;border-color:var(--ink)}
+.advance{margin-top:21px;justify-content:flex-end}
+.primary:not(:disabled){background:var(--seal);color:white;border:1px solid #803626;box-shadow:inset 0 0 0 2px #c7805c,0 3px #642818}
+.advance button{width:min(100%,255px)}
+footer{font-size:14px;color:var(--dim);margin-top:17px}
+footer p{margin-top:6px}
+select{font-size:15px;padding:0 9px}
+#results h3{color:var(--seal);margin:0 0 4px;font-size:22px}
+#results article{padding:15px 0;border-top:1px solid var(--line)}
+#results article p{font-size:15px;line-height:1.75}
+#results small{color:var(--dim);font-size:14px}
+#results .row{flex-wrap:wrap;margin:16px 0}
+#results .row:last-child{margin-bottom:4px}
+#results .row button{min-width:125px}
+#results p.intro{margin-top:8px}
+@media(max-width:515px){.choices:not(.pref){grid-template-columns:1fr 1fr}.advance button{width:100%}main,header>div{width:calc(100% - 24px)}header>div{padding:8px 0}.pair{gap:9px}.pair button{gap:0 7px}nav{margin-bottom:13px}}
+@media(max-width:360px){header a{font-size:13px}.pair button{padding:10px 7px 12px}.pair em{font-size:12px}.pair strong{font-size:15px}h1{gap:8px;font-size:19px}.pair b{font-size:24px}.choices button{font-size:14px}nav button span{font-size:15px}}
+</style>
+</head>
+<body>
+<header><div><h1><i aria-hidden="true">文</i>配乐盲听</h1><a href="wenxinqi.html" target="_blank" rel="noopener">打开《文心棋》 ↗</a></div></header>
+<main>
+<div id="survey">
+<nav aria-label="选择场景"><button>行棋</button><button>论战</button><button>揭榜</button></nav>
+<section>
+<div class="listen">
+<svg class="land" aria-hidden="true" viewBox="0 0 380 124" fill="none">
+<circle cx="294" cy="45" r="22" fill="#e9bc74"/>
+<path d="M0 115 53 89 76 94 119 68 134 76 160 50 172 44 199 72 205 65 230 83 252 68 270 75 308 42 327 58 355 20 380 8V124H0" fill="#608075"/>
+<path d="m20 120 98-38 25 11 31-18 67 28 67-42 14 4 40-23 18 7v75H20" fill="#385e56"/>
+<path d="m0 121 81-8 99-1 42-19 19 4 16-5 43 9 51-23 29-1v47H0" fill="#19453e"/>
+<g stroke="#eed6ab" stroke-width="1.3" stroke-linecap="round"><path d="M210 27q8 0 12 5 3-7 10-9M193 36q5 0 9 3 2-4 7-5M191 109h108m-94 5h43m12 0h27M286 120h58"/></g>
+</svg>
+<div class="row"><h2 tabindex="-1" id="scene">行棋</h2><small id="count"></small></div>
+<p>同一段操作，配乐顺序随机。听完两段再选。</p>
+<div class="pair"><button><b>A</b><strong>播放</strong><em></em></button><button><b>B</b><strong>播放</strong><em></em></button></div>
+<p aria-live="polite" role="status" id="hint"></p>
+</div>
+<div class="votes">
+<fieldset><legend id="question"></legend><div class="choices pref">
+<button>喜欢 A</button><button>喜欢 B</button><button>都可以</button></div></fieldset>
+<fieldset><legend id="clarity"></legend><div class="choices cue">
+<button>A 更清楚</button><button>B 更清楚</button><button>同样清楚</button><button>都没听清</button></div></fieldset>
+<div class="row advance"><button id="next" class="primary">下一组 →</button></div>
+</div>
+</section>
+</div>
+<section hidden id="results">
+<h2 id="reveal" tabindex="-1">盲听结果</h2>
+<p class="intro">以下是你在三个场景中的选择。</p>
+<div class="row"><label for="device">播放设备</label><select id="device"><option>未注明</option><option>手机外放</option><option>电脑外放</option><option>耳机</option><option>其他音箱</option></select></div>
+<div id="answers"></div>
+<div class="row"><button id="restart">重新盲听</button><button class="primary" id="save">导出表格</button></div>
+</section>
+<footer><p>三组听完再揭晓。每组已校准响度，建议全程保持设备音量不变。</p><p>本页离线运行。可在揭晓后导出表格，刷新会清空选择。</p></footer>
+</main>
+<script type="application/json" id="mixes">"__LISTENING_DATA__"</script>
+<script>
+'use strict';
+const one=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
+const {samples,cuts}=JSON.parse(one('#mixes').textContent);
+const names={adaptive:'随局变化',theme:'落墨听花'};
+const titles=['哪段更适合边走边读题？','哪段更适合推敲下一骰？','哪段更有揭榜的感觉？'];
+const clues=['哪段的落子声更清楚？','哪段更容易听出破招和收笔？','哪段的揭榜钟声更清楚？'];
+const tabs=all('nav button'),players=all('.pair button'),pref=all('.pref button'),cue=all('.cue button');
+const hint=one('#hint'),next=one('#next');
+let results,current,session,deck;
+const active=()=>results[current];
+const complete=record=>record.pref!=null&&record.cue!=null;
+const prefix=['一','二','三'];
+const name=(r,k)=>names[r.order[k]];
+
+function begin(){
+  const random=crypto.getRandomValues(new Uint8Array(9));
+  session=Array.from(random.slice(3),b=>b.toString(16).padStart(2,'0')).join('');
+  results=samples.map((_,i)=>({
+    order:random[i]%2?['adaptive','theme']:['theme','adaptive'],heard:[false,false],plays:[0,0]
+  }));
+  one('#device').selectedIndex=0;
+  one('#answers').replaceChildren();
+  one('#survey').hidden=false;
+  one('#results').hidden=true;
+  go(0,false);
+}
+function stop(){
+  const prev=deck;
+  deck=null;
+  if(prev){prev.el.pause();prev.el.removeAttribute('src');prev.el.load();}
+}
+function buttonState(){
+  const r=active();
+  players.forEach((button,i)=>{
+    const el=deck?.index===i?deck.el:null;
+    const running=!!el&&!el.paused&&!el.ended;
+    const duration=cuts[current][2]-cuts[current][1];
+    const elapsed=el&&!el.ended?Math.min(el.currentTime,duration):0;
+    button.setAttribute('aria-pressed',String(running));
+    button.querySelector('strong').textContent=running?'暂停':elapsed?'继续':r.heard[i]?'重听':'播放';
+    const tick=Math.floor(elapsed);
+    button.querySelector('em').textContent=elapsed||running?
+      '0:'+String(tick).padStart(2,'0')+' / 0:'+duration:(r.heard[i]?'已听完':duration+' 秒');
+    button.style.setProperty('--percent',(elapsed/duration*100)+'%');
+  });
+}
+function update(){
+  buttonState();
+  const r=active(),unlocked=r.heard.every(Boolean);
+  hint.textContent=unlocked?'两段均已听完，可以选择或重听。':
+    r.heard.some(Boolean)?'请再听完 '+(r.heard[0]?'B':'A')+' 段。':'点 A 或 B 开始。换段会从头播放。';
+  tabs.forEach((button,i)=>{
+    if(current===i)button.setAttribute('aria-current','step');
+    else button.removeAttribute('aria-current');
+    button.classList.toggle('done',complete(results[i]));
+  });
+  for(const [key,options] of [['pref',pref],['cue',cue]]){
+    options.forEach((btn,i)=>{
+      btn.disabled=!unlocked;
+      btn.setAttribute('aria-pressed',String(r[key]===i));
+    });
+  }
+  next.disabled=!complete(r);
+  next.textContent=results.every(complete)?'揭晓配乐 →':'下一组 →';
+}
+function go(index,focus=true){
+  stop();
+  current=index;
+  one('#scene').textContent=cuts[index][0];
+  one('#count').textContent='第'+prefix[index]+'组 · 共三组';
+  one('#question').textContent=titles[index];
+  one('#clarity').textContent=clues[index];
+  update();
+  if(focus){one('#scene').focus({preventScroll:true});window.scrollTo(0,0);}
+}
+function toggle(i){
+  const r=active();
+  if(deck?.index===i&&!deck.el.paused){deck.el.pause();buttonState();return;}
+  if(deck?.index!==i||deck.el.ended||deck.el.error){
+    stop();
+    const el=new Audio();
+    deck={el,index:i};
+    for(const event of ['timeupdate','pause','play'])el.addEventListener(event,()=>{
+      if(el===deck?.el)buttonState();
+    });
+    el.addEventListener('ended',()=>{
+      if(el!==deck?.el)return;
+      r.heard[i]=true;
+      r.plays[i]++;
+      update();
+    });
+    el.src='data:audio/mpeg;base64,'+samples[current][r.order[i]].bytes;
+  }
+  const {el}=deck;
+  el.play().then(()=>{if(el===deck?.el)update();}).catch(err=>{
+    if(el!==deck?.el||err.name==='AbortError')return;
+    stop();buttonState();
+    hint.textContent='播放失败。请点击重试，或用支持 MP3 的浏览器打开。';
+  });
+}
+function summarize(r,i){
+  const choice=r.pref===2?'都可以':name(r,r.pref);
+  const clarity=r.cue<2?name(r,r.cue)+'更清楚':cue[r.cue].textContent;
+  return {choice,clarity,title:cuts[i][0]};
+}
+function reveal(){
+  stop();
+  const answers=one('#answers');
+  answers.replaceChildren();
+  results.forEach((r,i)=>{
+    const {choice,clarity,title}=summarize(r,i);
+    const article=document.createElement('article');
+    for(const [tag,text] of [['h3',title+' · '+choice],['p',clues[i]+'　'+clarity],
+      ['small','A　'+name(r,0)+'　 /　B　'+name(r,1)]]){
+      const item=document.createElement(tag);
+      item.textContent=text;
+      article.append(item);
+    }
+    answers.append(article);
+  });
+  one('#survey').hidden=true;
+  one('#results').hidden=false;
+  one('#reveal').focus({preventScroll:true});window.scrollTo(0,0);
+}
+tabs.forEach((btn,i)=>{
+  const ordinal=document.createElement('span');
+  ordinal.textContent='0'+(i+1);
+  btn.prepend(ordinal);
+  btn.onclick=()=>{if(current!==i)go(i);};
+});
+players.forEach((btn,i)=>btn.onclick=()=>toggle(i));
+for(const [key,options] of [['pref',pref],['cue',cue]])options.forEach((btn,i)=>{
+  btn.onclick=()=>{active()[key]=i;update();};
+});
+next.onclick=()=>{
+  if(results.every(complete))return reveal();
+  let n=(current+1)%3;
+  while(complete(results[n]))n=(n+1)%3;
+  go(n);
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)deck?.el.pause();});
+window.addEventListener('pagehide',()=>deck?.el.pause());
+one('#restart').onclick=()=>{
+  if(confirm('要清空当前选择并重新随机排列吗？')){begin();one('#scene').focus();window.scrollTo(0,0);}
+};
+one('#save').onclick=()=>{
+  const rows=[['本次编号','设备','场景','A版本','B版本','完整播放A','完整播放B','偏好','音效清晰度','A音频指纹','B音频指纹']];
+  results.forEach((r,i)=>{
+    const {choice,clarity,title}=summarize(r,i);
+    rows.push(['WXQ-'+session,one('#device').value,title,name(r,0),name(r,1),...r.plays,choice,clarity,
+      ...r.order.map(k=>samples[i][k].sha256)]);
+  });
+  const text=rows.map(row=>row.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\r\n');
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob(['\uFEFF',text+'\r\n'],{type:'text/csv;charset=utf-8'}));
+  link.download='文心棋-配乐盲听-'+session+'.csv';
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+};
+begin();
+</script>
+</body>
+</html>
