@@ -1,0 +1,2 @@
+# Keep the three downloadable files byte-identical on Windows and Unix.
+*.html text eol=lf
