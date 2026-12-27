@@ -6,7 +6,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("../assets/fonts/WenxinOpening-400.woff2?v=20261227book1") format("woff2");
+  src: url("../assets/fonts/WenxinOpening-400.woff2?v=20261227-e72ae6af1c83") format("woff2");
 }
 @font-face {
   /* 使用游戏专属族名，避开设备本机同名字体和旧缓存的错误匹配。 */

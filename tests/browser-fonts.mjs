@@ -15,6 +15,9 @@ await withBrowser(async visit=>{
       assert.deepEqual(requests,['opening']);
       await page.click('[data-main-settings]');
       await page.locator('#mainSettingsTitle').waitFor();
+      await page.locator('.main-menu-modal [data-config-status]').evaluate(el=>{
+        el.textContent='已用备用配置（名篇、羁绊、对手机制、文心升级、故事、支线、支线文心、支线对手）';
+      });
       await ready();
       assert.deepEqual(requests,['opening']);
       await page.click('[data-setting-back]');

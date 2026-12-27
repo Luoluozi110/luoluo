@@ -27,15 +27,19 @@ for(const module of modules){
     imports[key]=imports[target];
   }
 }
+const opening='assets/fonts/WenxinOpening-400.woff2';
+const openingUrl=version(opening,readFileSync(join(root,opening)));
+const withFont=source=>source.replace(/assets\/fonts\/WenxinOpening-400\.woff2(?:\?[^'"]+)?/g,openingUrl);
 const styles={};
 for(const sheet of ['base','board','ui']){
   const file='css/'+sheet+'.css';
-  const text=read(file).replace(/(@import\s+url\(['"]\.\/)([^?'"]+\.css)(?:\?[^'"]+)?(['"]\))/g,
+  const text=withFont(read(file)).replace(/(@import\s+url\(['"]\.\/)([^?'"]+\.css)(?:\?[^'"]+)?(['"]\))/g,
     (_,head,css,tail)=>head+version('css/'+css).slice(4)+tail);
+  if(sheet==='base')assert.ok(text.includes('../'+openingUrl),'样式缺少开局字体');
   commit(file,text);
   styles[file]=version(file,text);
 }
-const html=read('index.html').replace(/(<script type="importmap" id="numeric-module-map">)[\s\S]*?(<\/script>)/,
+const html=withFont(read('index.html')).replace(/(<script type="importmap" id="numeric-module-map">)[\s\S]*?(<\/script>)/,
   (_,open,close)=>open+JSON.stringify({imports})+close)
   .replace(/(href=")(css\/(?:base|board|ui)\.css)(?:\?[^"]+)?"/g,(_,a,k)=>a+styles[k]+'"')
   .replace(/((?:src|href)=")(js\/(?:ui|engine)\/[\w-]+\.js)(?:\?[^"]+)?"/g,(_,a,k)=>{
@@ -44,5 +48,6 @@ const html=read('index.html').replace(/(<script type="importmap" id="numeric-mod
   });
 assert.ok(html.includes(JSON.stringify({imports})));
 assert.ok(html.includes('src="'+imports['./js/ui/app.js'].slice(2)+'"'));
+assert.ok(html.includes('href="'+openingUrl+'"'),'缺少开局字体预载');
 commit('index.html',html);
 console.log(modules.length+' 个模块，'+(Object.keys(imports).length-modules.length)+' 个兼容地址，3 组样式已核对');
