@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>文心棋 · 试玩观察簿</title>
+<style>
+:root{color-scheme:light;--pine:#154941;--ink:#1f3631;--seal:#993827;--paper:#fffaed;--rule:#d7c9aa;--muted:#655c49;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif;color:var(--ink);background:#f3eedf}
+*{box-sizing:border-box}
+body{margin:0;background:repeating-linear-gradient(92deg,#8a6e3505 0 1px,transparent 1px 5px)}
+[hidden]{display:none!important}
+header{color:#fff6dc;background:linear-gradient(120deg,#20564d,#102f2e);border-bottom:4px solid #caa768}
+main,header>div{width:min(1110px,92vw);margin:auto}
+header>div,.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+header>div{padding:26px 0}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:"Songti SC","SimSun",serif;line-height:1.36}
+h1{font-size:clamp(26px,4vw,38px);letter-spacing:.06em}
+h1 span{font-size:.56em;display:inline-block;padding:.28em .35em;margin-right:.75em;background:#9e3923;outline:1px solid #f4d7a4;outline-offset:-3px;transform:rotate(-5deg);color:#fff0ca}
+h2{font-size:23px}h3{font-size:20px}
+a{color:inherit;text-underline-offset:.29em}
+main{padding:27px 0 48px}
+button,select{border:1px solid var(--pine);border-radius:6px;cursor:pointer;min-height:44px;color:var(--pine);background:var(--paper);font:inherit;padding:6px 14px}
+select{max-width:100%;padding:6px}
+button:hover,select:hover{background:#ebe7d6}
+.primary{color:#fff7e1;background:var(--seal);border-color:#7e2a1b;font-weight:600;box-shadow:inset 0 0 0 2px #e7b27968,0 2px 0 #6f281d}
+.primary:hover{background:#832e1c}
+:focus-visible{outline:3px solid #b57526;outline-offset:3px}
+button:disabled{opacity:.52;cursor:default}
+#drop{background:var(--paper);border:1px dashed #8d8263;border-radius:9px;padding:22px 24px;gap:20px;box-shadow:0 4px 12px #53441909}
+#drop.active{background:#e1f1df;border-color:var(--pine);outline:3px solid #76988d}
+#drop p,#note,.hint,li p,small{font-size:14px;color:var(--muted)}
+#note{min-height:25px;margin-top:8px}
+#drop p,li p,.hint{margin-top:6px}
+#empty{margin:20px 0}
+ol{padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:22px;counter-reset:step}
+li{counter-increment:step;padding:18px 8px 18px 0;border-top:1px solid #a9966e}
+li::before{content:counter(step,decimal-leading-zero);color:var(--seal);font:italic 24px/1.5 Georgia,serif}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);margin:16px 0 14px;gap:12px}
+#stats>div,.entry{border:1px solid var(--rule);background:var(--paper);border-radius:8px;padding:16px}
+#stats>div{border-top:3px solid var(--pine)}
+#stats strong{display:block;color:var(--seal);font:bold 31px/1.6 Georgia,serif;font-variant-numeric:tabular-nums}
+#stats small{display:block}
+#entries{margin-top:16px;display:grid;gap:12px}
+.entry{display:grid;grid-template-columns:1.8fr 3fr;align-items:center;gap:14px}
+.entry p{font-size:14px}
+.entry h3{margin-bottom:6px}
+.entry .meta{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.controls label{font-size:14px}
+.controls select{display:block;width:100%;margin-top:3px}
+#extra{margin:12px 0 24px;color:var(--pine);font-size:15px}
+details{border-top:1px solid #bfb195;padding:14px 0;margin-top:24px;color:#3b4b42;font-size:15px}
+summary{cursor:pointer;min-height:44px;line-height:44px;font-weight:bold;color:var(--pine)}
+details p+p{margin-top:9px}
+@media(max-width:800px){
+  #stats{grid-template-columns:repeat(2,1fr)}.entry,ol{grid-template-columns:1fr}ol{gap:0}
+  header>div{padding:17px 0}main{padding-top:18px}
+}
+@media(max-width:540px){
+  #drop,.entry{padding:14px}#stats{gap:7px}#stats>div{padding:10px;font-size:14px}
+  #stats strong{font-size:25px}#stats small{font-size:13px}
+  .controls{grid-template-columns:1fr}.controls label{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .controls select{width:60%}button{font-size:15px}
+}
+</style>
+</head>
+<body>
+<header><div><h1><span>文</span>试玩观察簿</h1><a href="wenxinqi.html" target="_blank" rel="noopener">打开《文心棋》 ↗</a></div></header>
+<main>
+<section class="row" id="drop" aria-labelledby="import-title">
+  <div><h2 id="import-title">导入离线试玩记录</h2>
+  <p>选择或拖入多份 JSON 文件。只在本页统计，刷新后清空。</p></div>
+  <input id="files" type="file" accept=".json,application/json" multiple hidden>
+  <button id="pick" class="primary">选择记录文件</button>
+</section>
+<p id="note" role="status"></p>
+<section id="empty">
+  <h2>怎样做一次试玩观察</h2>
+  <ol>
+    <li><h3>从菜单开始</h3><p>征得试玩者同意后，打开「设置 → 试玩记录」。从返回菜单开始计时。每位玩家单独开一份，首次体验只记一次。</p></li>
+    <li><h3>先看，再问</h3><p>先让玩家自己选择流派与文体。战后问「你刚才花了多少灵感？哪一步影响了结果？」记下是否给过提示。</p></li>
+    <li><h3>停下并导出</h3><p>在棋盘的「菜单 → 声音与试玩记录」里停止记录并导出。把文件带回这一页，标记观察结果，再保存为表格。</p></li>
+  </ol>
+</section>
+<section id="results" hidden>
+  <div class="row"><h2>第一局体验</h2><label>方案 <select id="filter" aria-label="按方案筛选"></select></label></div>
+  <div id="stats" aria-live="polite"></div>
+  <p id="extra"></p>
+  <div class="row"><h2>逐份核对</h2>
+    <div class="row"><button id="csv">导出当前表格</button><button id="reset">清空本页</button></div>
+  </div>
+  <p class="hint">请按现场观察标记。续局不计初玩，重复参与者请选「不计」。导出表格会保留所选标记。</p>
+  <div id="entries"></div>
+</section>
+<details>
+  <summary>统计口径与限制</summary>
+  <p>每份记录只看第一次开局。只有标为「初玩」的非续局记录进入上方统计。没完成首战的玩家仍计入初玩人数。不同试玩编号无法自动识别同一个人。</p>
+  <p>首次选文体按返回菜单到第一次主动选择的间隔计算，中位数只统计实际选择过的初玩者。切到后台的时间计入用时。跳过练习、直接行棋和超时都会影响结果。</p>
+  <p>独立收笔要求第一次论战有主动收笔动作、有结算回执，现场观察者还须确认「未提示」。是否讲清原因也由观察者判断。未标记的情况不算成功。</p>
+  <p>方案按第一局开始时的版本号分组。导入多次导出的同一记录时，保留事件较多的一份。未开局的记录单列。先试一组 8 名新手和 4 名熟手，可用来找操作难点，无法据此估算真实留存率。</p>
+</details>
+</main>
+<script>
+
+'use strict';
+const $=s=>document.querySelector(s);
+const el=(tag,text,klass='')=>{
+  const node=document.createElement(tag);
+  node.textContent=text;
+  node.className=klass;
+  return node;
+};
+const records=new Map();
+const groups=['待标记','初玩','熟手','不计'];
+const assistance=['待核实','未提示','给过提示'];
+const understanding=['待核实','能讲清','未讲清'];
+const schools=new Map([['bowen','博闻'],['qishi','奇士'],['cizong_bi','辞宗']]);
+const revisions=new Map([[2801,'外圈换四格'],[2802,'外圈换十二格'],[2803,'入殿灵感'],[2804,'诗魁殿声']]);
+const seconds=ms=>ms==null?'—':(ms/1000).toFixed(1)+' 秒';
+const boolWord=value=>value?'是':'否';
+function median(values){
+  if(!values.length)return null;
+  values.sort((a,b)=>a-b);
+  return (values[Math.floor((values.length-1)/2)]+values[Math.floor(values.length/2)])/2;
+}
+function summarize(raw) {
+  const check=ok=>{if(!ok)throw Error('记录格式不符');};
+  check(raw?.format===1&&typeof raw.id==='string'&&/^[a-f0-9]{12}$/.test(raw.id));
+  check(Number.isSafeInteger(raw.version)&&raw.version>=1);
+  const events=raw.events;
+  check(Array.isArray(events)&&events.length>=1&&events.length<=1500&&events[0].action==='menu');
+  for(const [i,e] of events.entries()){
+    check(typeof e?.action==='string'&&Number.isSafeInteger(e.ms)&&e.ms>=0&&(!i||e.ms>=events[i-1].ms));
+    check(Number.isSafeInteger(e.run)&&e.run>=0);
+  }
+  const launch=events.find(e=>e.action==='start'||e.action==='resume');
+  const resumed=launch?.action==='resume';
+  const first=launch?events.filter(e=>e.run===launch.run):[];
+  const open=first.findIndex(e=>e.action==='battle');
+  let close=open<0?-1:first.findIndex((e,i)=>i>open&&['receipt','battle','returnMenu','end'].includes(e.action));
+  const battle=open<0?[]:first.slice(open,close<0?undefined:close+1);
+  const style=first.find(e=>e.action==='style');
+  const receipt=battle.find(e=>e.action==='receipt');
+  const active=battle.some(e=>e.action==='finish');
+  const tutorial=!!launch?.tutorial;
+  const entry=tutorial?events.find(e=>e.action==='tutorial'):null;
+  const revision=launch?.revision;
+  const variant=!launch?'尚未开局':Number.isSafeInteger(revision)&&revision>0?
+    (revisions.get(revision)||'自定义')+' v'+revision:'内置 v'+raw.version;
+  return {
+    id:raw.id,count:events.length,variant,resumed,mode:!launch?'未开局':(resumed?'续局 · ':'')+(tutorial?'教学':'正式'),
+    school:schools.get(launch?.school)||'—', style:style?.ms??null,
+    fromTutorial:entry&&style&&entry.ms<=style.ms?style.ms-entry.ms:null,
+    finish:active&&!!receipt,skip:first.some(e=>e.action==='skipPractice'),
+    hidden:events.some(e=>e.action==='hidden'&&(!style||e.ms<style.ms)),
+    skippedScore:battle.some(e=>e.action==='skipScoring'),review:battle.some(e=>e.action==='review'),
+    appended:receipt&&Array.isArray(receipt.moves)?receipt.moves.filter(m=>m?.type==='extra').length:null,
+    spent:Number.isSafeInteger(receipt?.spent)?receipt.spent:null,
+    labels:{group:resumed?3:0,help:0,explain:0}
+  };
+}
+function selected(){
+  const filter=$('#filter').value;
+  return [...records.values()].filter(r=>!filter||r.variant===filter);
+}
+function totals(){
+  const all=selected(),rows=all.filter(r=>r.labels.group===1&&!r.resumed);
+  const styles=rows.filter(r=>r.style!==null), n=rows.length;
+  const nOf=fn=>rows.filter(fn).length;
+  const fraction=fn=>n?nOf(fn)+' / '+n:'—';
+  const stats=$('#stats');
+  stats.replaceChildren();
+  const show=(caption,value,note)=>{
+    const item=el('div','');
+    item.append(el('span',caption),el('strong',value),el('small',note));
+    stats.append(item);
+  };
+  show('初玩记录',n,'共 '+all.length+' 份 · 熟手 '+all.filter(r=>r.labels.group===2).length+' 份');
+  show('首次选文体中位数',seconds(median(styles.map(r=>r.style))),styles.length+' 人主动选择 · '+(n-styles.length)+' 人未选');
+  show('独立收笔',fraction(r=>r.finish&&r.labels.help===1),'未核实提示 '+nOf(r=>!r.labels.help)+' 人');
+  show('讲清一次取舍',fraction(r=>r.labels.explain===1),'未核实原因 '+nOf(r=>!r.labels.explain)+' 人');
+  $('#extra').textContent=n?'初玩中跳过练习 '+nOf(r=>r.skip)+' 人，首战跳过计分 '+nOf(r=>r.skippedScore)
+    +' 人，展开明细 '+nOf(r=>r.review)+' 人。首次选择前切过后台 '+nOf(r=>r.hidden)+' 人。':
+    '先在下方标记玩家类型。熟手和续局保留在观察表中，不参与初玩统计。';
+}
+function field(row,key,label,options){
+  const wrap=el('label',label);
+  const select=document.createElement('select');
+  select.dataset.field=key;
+  options.forEach((text,i)=>{
+    const o=new Option(text,String(i));
+    if(key==='group'&&row.resumed&&i===1)o.disabled=true;
+    select.add(o);
+  });
+  select.value=String(row.labels[key]);
+  select.onchange=()=>{row.labels[key]=Number(select.value);totals();};
+  wrap.append(select);
+  return wrap;
+}
+function list(){
+  const entries=$('#entries');entries.replaceChildren();
+  for(const row of selected()){
+    const item=el('article','','entry'),about=el('div',''),inputs=el('div','','controls');
+    about.append(el('h3',row.mode+' · '+row.school+' · '+row.variant));
+    const cost=row.appended===null?'尚无首战回执':'首战追加 '+row.appended+' 次，花费 '+(row.spent??'—')+' 灵感';
+    about.append(el('p','首次选文体 '+seconds(row.style)+' · '+(row.finish?'主动收笔':'未确认主动收笔')));
+    about.append(el('p',cost+(row.skip?' · 跳过练习':'')));
+    about.append(el('p','记录 '+row.id+(row.hidden?' · 曾切后台':''),'meta'));
+    inputs.append(field(row,'group','玩家类型',groups),field(row,'help','首战提示',assistance),field(row,'explain','讲清原因',understanding));
+    item.append(about,inputs);entries.append(item);
+  }
+  totals();
+}
+function refresh(){
+  const filter=$('#filter'),prev=filter.value;
+  const variants=[...new Set([...records.values()].map(r=>r.variant))];
+  filter.replaceChildren(new Option('全部方案',''));
+  for(const text of variants)filter.add(new Option(text,text));
+  filter.value=variants.includes(prev)?prev:'';
+  $('#results').hidden=records.size===0;
+  $('#empty').hidden=records.size>0;
+  list();
+}
+async function add(files){
+  if(!files?.length||$('#pick').disabled)return;
+  $('#pick').disabled=true;$('#reset').disabled=true;
+  let added=0,skipped=0,rejected=0,updated=0;
+  try{
+    for(const file of files){
+      try{
+        if(file.size>2000000)throw Error();
+        const row=summarize(JSON.parse((await file.text()).replace(/^\uFEFF/,'')));
+        const old=records.get(row.id);
+        if(old&&old.count>=row.count){skipped++; continue;}
+        if(old){
+          row.labels=old.labels;
+          if(row.resumed&&row.labels.group===1)row.labels.group=3;
+          updated++;
+        }else added++;
+        records.set(row.id,row);
+      }catch{rejected++;}
+    }
+    refresh();
+    $('#note').textContent='新增 '+added+' 份，更新 '+updated+' 份，忽略重复 '+skipped+' 份。'+(rejected?'另有 '+rejected+' 份格式不符或超过 2 MB。':'');
+  }finally{
+    $('#pick').disabled=false;$('#reset').disabled=false;$('#files').value='';
+  }
+}
+function exportCsv(){
+  const lines=[['记录编号','方案','开局','流派','玩家类型','菜单至文体毫秒','教学至文体毫秒','首战提示','讲清原因','主动收笔有回执','跳过练习','首战追加次数','追加灵感','跳过计分','展开明细','选文体前切后台']];
+  for(const r of selected())lines.push(['ID-'+r.id,r.variant,r.mode,r.school,groups[r.labels.group],r.style,r.fromTutorial,
+    assistance[r.labels.help],understanding[r.labels.explain],boolWord(r.finish),boolWord(r.skip),r.appended,r.spent,
+    boolWord(r.skippedScore),boolWord(r.review),boolWord(r.hidden)]);
+  const body=lines.map(cells=>cells.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n');
+  const a=document.createElement('a');
+  const url=URL.createObjectURL(new Blob(['\uFEFF',body],{type:'text/csv;charset=utf-8'}));
+  a.href=url;a.download='文心棋-试玩观察.csv';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+$('#pick').onclick=()=>$('#files').click();
+$('#files').onchange=ev=>add(ev.target.files);
+$('#filter').onchange=list;
+$('#csv').onclick=exportCsv;
+$('#reset').onclick=()=>{
+  if(!confirm('清空本页记录和手动标记？原 JSON 文件会保留。'))return;
+  records.clear();refresh();$('#note').textContent='已清空。';$('#pick').focus();
+};
+for(const type of ['dragover','dragleave','drop'])$('#drop').addEventListener(type,ev=>{
+  ev.preventDefault();$('#drop').classList.toggle('active',type==='dragover');
+  if(type==='drop')add(ev.dataTransfer.files);
+});
+</script>
+</body>
+</html>
