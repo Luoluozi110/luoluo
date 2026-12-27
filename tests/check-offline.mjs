@@ -203,4 +203,31 @@ try{
   assert.deepEqual(web,[]);
   assert.deepEqual(errors,[]);
   console.log('观察簿导入实际回执、去重、分组、未完成、续局、手工标注和 CSV 导出通过');
+  // 以刚才导出的结构测试观察标注。意愿是访谈项，实际重试只读同一局的回执。
+  const attempt=(num,result)=>({
+    action:'inquiry',attempt:num,result,resource:'insight',offered:result==='miss'?0:3,
+    cost:8,turn:4+num,phase:num===1?'tongsheng':'xiucai',run:1,ms:record.events.at(-1).ms+num
+  });
+  const trial=(id,...items)=>mock('trial-'+id,{...record,id,events:[...record.events,...items]});
+  const missing=trial('bbbbbbbbbbbb',attempt(1,'miss'));
+  const passed=trial('cccccccccccc',attempt(1,'pass'));
+  await page.locator('#files').setInputFiles([missing,passed]);
+  await page.locator('.entry').nth(1).waitFor();
+  assert.equal(await page.locator('select[data-field=will]').count(),1);
+  await label(0,'group',1);await label(0,'will',1);await label(1,'group',1);
+  assert.match(await page.innerText('#retry'),/1 人首次问心未出现候选.*1 人愿意再试.*0 人在同局再次问心/);
+  const retry=trial('bbbbbbbbbbbb',attempt(1,'miss'),attempt(2,'take'));
+  const broken=trial('aaaaaaaaaaaa',{...attempt(1,'miss'),resource:'无效输入'});
+  await page.locator('#files').setInputFiles([retry,broken]);
+  await page.locator('#note').filter({hasText:'更新 1 份'}).waitFor();
+  assert.match(await page.innerText('#note'),/1 份格式不符/);
+  assert.match(await page.innerText('#retry'),/1 人愿意再试.*1 人在同局再次问心/);
+  await label(0,'will',2);await fit();
+  assert.match(await page.innerText('#retry'),/1 人不愿意.*1 人在同局再次问心/);
+  const [file]=await Promise.all([page.waitForEvent('download'),click('#csv')]);
+  const retried=await readFile(await file.path(),'utf8');
+  assert.match(retried,/8 心得 · 未出候选.*8 心得 · 已收取.*不愿意.*已重试/);
+  assert.doesNotMatch(retried,/无效输入/);
+  assert.deepEqual(web,[]);assert.deepEqual(errors,[]);
+  console.log('首败与放弃、复试意愿与同局复试、未完成记录更新和导出通过');
 }finally { await browser.close(); }

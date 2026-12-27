@@ -3726,6 +3726,7 @@ globalThis.wenxinPack.notes=(function createNotebook(version) {
   const safe=(allowed,value)=>allowed.includes(value)?value:null;
   const number=n=>Number.isSafeInteger(n)?n:null;
   let record=null, input=null, state=()=>null, started=0, round=0;
+  let tracking=null,seenAttempt=0;
   const limit=1500;
   const baseTitle=document.title;
   function showRecording(active){
@@ -3736,6 +3737,8 @@ globalThis.wenxinPack.notes=(function createNotebook(version) {
     if(!input)return;
     input.abort();
     input=null;
+    tracking=null;
+    state=()=>null;
     record.stoppedBy=reason;
     showRecording(false);
     if(reason==='limit')document.querySelector('.trial-notes')?.dispatchEvent(new Event('notes-full'));
@@ -3785,6 +3788,8 @@ globalThis.wenxinPack.notes=(function createNotebook(version) {
   function enter(s,revision,resumed){
     if(!input)return;
     round++;
+    tracking=s;
+    seenAttempt=number(s.schoolState?.talentConversion?.attempts)||0;
     log(resumed?'resume':'start',{
       revision:number(revision),school:safe(['bowen','qishi','cizong_bi'],s.school?.id),
       tutorial:!!s.tutorial
@@ -3794,7 +3799,20 @@ globalThis.wenxinPack.notes=(function createNotebook(version) {
   function observe(ui,getState) {
     if(!input)return ui;
     state=getState;
-    const {showStageChange,showPalaceIntro,showEvent,runBattle,showResult}=ui;
+    const {showStageChange,showPalaceIntro,showEvent,runBattle,showResult,onState}=ui;
+    // 每次只读已经落账的最后一条。重复渲染和续档前的尝试不计入这次观察。
+    ui.onState=(s,...args)=>{
+      if(input&&tracking===s){
+        const rows=s?.schoolState?.talentConversion?.receipts;
+        const r=Array.isArray(rows)?rows.at(-1):null;
+        if(r&&number(r.attempt)>seenAttempt){
+          seenAttempt=r.attempt;
+          log('inquiry',{attempt:r.attempt,resource:safe(['insight','strategy','manuscript'],r.resource),
+            cost:number(r.cost),offered:number(r.offered),result:safe(['miss','pass','take'],r.result)});
+        }
+      }
+      return onState?.call(ui,s,...args);
+    };
     function gate(action,echoes) {
       if(input)log(action,{echoes:(echoes||[]).map(e=>safe(choiceIds,e.choiceId)).filter(Boolean)});
     }

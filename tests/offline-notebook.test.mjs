@@ -78,3 +78,39 @@ test('清空后重开不重复订阅，达到上限即停止',async()=>{
     assert.equal(data.events.length,1500);
   }finally{w.close();}
 });
+
+test('实际问心只记录已结清的数额，不记文心名、旧档尝试或重复渲染',async()=>{
+  const {w,notes,click,read}=setup();
+  try{
+    const {Game}=await import('../js/engine/game.js');
+    const {gameRules}=await import('./rules-fixture.mjs');
+    const {createRunRandom}=await import('../js/engine/run-random.js');
+    click('[data-notes-toggle]');
+    let updates=0;
+    const ui={
+      onState(){return ++updates;},toast(){},floatAttrs(){},floatInspiration(){},
+      chooseScenicTalent:async()=>0,showTalentGain:async()=>{},askReplaceTalent:async()=>-1
+    };
+    const g=new Game(gameRules(),notes.observe(ui,()=>g.s),createRunRandom(0));
+    g.start('bowen',{tutorial:true,name:'测试玩家'});
+    notes.enter(g.s,null,false);
+    g.ensureAbilityState().insight=8;
+    const miss=await g.attemptSchoolTalentConversion();
+    assert.equal(miss.receipt.result,'miss');
+    assert.equal(ui.onState(g.s),updates);
+    g.s.phase='xiucai';
+    g.s.abilityState.insight=8;
+    g.rand=()=>0;
+    const win=await g.attemptSchoolTalentConversion();
+    assert.equal(win.receipt.result,'take');
+    ui.onState(g.s);
+    notes.enter(g.s,null,true);
+    ui.onState(g.s);
+    click('[data-notes-toggle]');
+    const data=await read();
+    assert.deepEqual(data.events.filter(e=>e.action==='inquiry').map(e=>[e.run,e.attempt,e.resource,e.cost,e.offered,e.result]),
+      [[1,1,'insight',8,0,'miss'],[1,2,'insight',8,3,'take']]);
+    for(const secret of ['测试玩家','穷览求心',win.talent.name])assert.ok(!JSON.stringify(data).includes(secret));
+    assert.equal(w.localStorage.length+w.sessionStorage.length,0);
+  }finally{w.close();}
+});

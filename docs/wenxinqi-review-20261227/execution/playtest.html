@@ -50,7 +50,9 @@ li::before{content:counter(step,decimal-leading-zero);color:var(--seal);font:ita
 .controls{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .controls label{font-size:14px}
 .controls select{display:block;width:100%;margin-top:3px}
-#extra{margin:12px 0 24px;color:var(--pine);font-size:15px}
+#extra,#retry{margin:12px 0 24px;color:var(--pine);font-size:15px}
+#retry:not(:empty){padding:12px 16px;background:var(--paper);border-left:3px solid var(--pine)}
+.controls label.retry{grid-column:1/-1}
 details{border-top:1px solid #bfb195;padding:14px 0;margin-top:24px;color:#3b4b42;font-size:15px}
 summary{cursor:pointer;min-height:44px;line-height:44px;font-weight:bold;color:var(--pine)}
 details p+p{margin-top:9px}
@@ -88,6 +90,7 @@ details p+p{margin-top:9px}
   <div class="row"><h2>第一局体验</h2><label>方案 <select id="filter" aria-label="按方案筛选"></select></label></div>
   <div id="stats" aria-live="polite"></div>
   <p id="extra"></p>
+  <p id="retry" aria-live="polite" hidden></p>
   <div class="row"><h2>逐份核对</h2>
     <div class="row"><button id="csv">导出当前表格</button><button id="reset">清空本页</button></div>
   </div>
@@ -99,6 +102,7 @@ details p+p{margin-top:9px}
   <p>每份记录只看第一次开局。只有标为「初玩」的非续局记录进入上方统计。没完成首战的玩家仍计入初玩人数。不同试玩编号无法自动识别同一个人。</p>
   <p>首次选文体按返回菜单到第一次主动选择的间隔计算，中位数只统计实际选择过的初玩者。切到后台的时间计入用时。跳过练习、直接行棋和超时都会影响结果。</p>
   <p>独立收笔要求第一次论战有主动收笔动作、有结算回执，现场观察者还须确认「未提示」。是否讲清原因也由观察者判断。未标记的情况不算成功。</p>
+  <p>首次问心未出现候选时，可在访谈中问「下次资源够了，你还想再试吗？」按回答标记意愿。实际重试只认同局第二次问心的结算记录。主动放弃已有候选单列。没有第二次记录可能是未过阶段门、资源不够或提前停止记录，不能据此判定玩家不愿再试。旧版记录不补算。</p>
   <p>方案按第一局开始时的版本号分组。导入多次导出的同一记录时，保留事件较多的一份。未开局的记录单列。先试一组 8 名新手和 4 名熟手，可用来找操作难点，无法据此估算真实留存率。</p>
 </details>
 </main>
@@ -116,6 +120,9 @@ const records=new Map();
 const groups=['待标记','初玩','熟手','不计'];
 const assistance=['待核实','未提示','给过提示'];
 const understanding=['待核实','能讲清','未讲清'];
+const willingness=['未询问','愿意','不愿意','没想好'];
+const resources=new Map([['insight','心得'],['strategy','构思'],['manuscript','稿页']]);
+const outcomes=new Map([['miss','未出候选'],['pass','未收取'],['take','已收取']]);
 const schools=new Map([['bowen','博闻'],['qishi','奇士'],['cizong_bi','辞宗']]);
 const revisions=new Map([[2801,'外圈换四格'],[2802,'外圈换十二格'],[2803,'入殿灵感'],[2804,'诗魁殿声']]);
 const seconds=ms=>ms==null?'—':(ms/1000).toFixed(1)+' 秒';
@@ -141,6 +148,15 @@ function summarize(raw) {
   const open=first.findIndex(e=>e.action==='battle');
   let close=open<0?-1:first.findIndex((e,i)=>i>open&&['receipt','battle','returnMenu','end'].includes(e.action));
   const battle=open<0?[]:first.slice(open,close<0?undefined:close+1);
+  const inquiries=first.filter(e=>e.action==='inquiry');
+  for(const [i,e] of inquiries.entries()){
+    check(Number.isSafeInteger(e.attempt)&&e.attempt>0&&(!i||inquiries[i-1].attempt<e.attempt));
+    check(resources.has(e.resource)&&outcomes.has(e.result)&&Number.isSafeInteger(e.cost)&&e.cost>0);
+    check(Number.isInteger(e.offered)&&e.offered>=0&&e.offered<=3&&(e.result==='miss')===(e.offered===0));
+  }
+  const initial=inquiries.find(e=>e.attempt===1);
+  const missed=initial?.result==='miss';
+  const retry=missed&&inquiries.some(e=>e.attempt===2);
   const style=first.find(e=>e.action==='style');
   const receipt=battle.find(e=>e.action==='receipt');
   const active=battle.some(e=>e.action==='finish');
@@ -158,7 +174,8 @@ function summarize(raw) {
     skippedScore:battle.some(e=>e.action==='skipScoring'),review:battle.some(e=>e.action==='review'),
     appended:receipt&&Array.isArray(receipt.moves)?receipt.moves.filter(m=>m?.type==='extra').length:null,
     spent:Number.isSafeInteger(receipt?.spent)?receipt.spent:null,
-    labels:{group:resumed?3:0,help:0,explain:0}
+    missed,retry,inquiries:inquiries.map(e=>e.attempt+' 次 · '+e.cost+' '+resources.get(e.resource)+' · '+outcomes.get(e.result)).join(' / '),
+    labels:{group:resumed?3:0,help:0,explain:0,will:0}
   };
 }
 function selected(){
@@ -181,6 +198,12 @@ function totals(){
   show('首次选文体中位数',seconds(median(styles.map(r=>r.style))),styles.length+' 人主动选择 · '+(n-styles.length)+' 人未选');
   show('独立收笔',fraction(r=>r.finish&&r.labels.help===1),'未核实提示 '+nOf(r=>!r.labels.help)+' 人');
   show('讲清一次取舍',fraction(r=>r.labels.explain===1),'未核实原因 '+nOf(r=>!r.labels.explain)+' 人');
+  const misses=rows.filter(r=>r.missed);
+  const count=fn=>misses.filter(fn).length;
+  $('#retry').hidden=!misses.length;
+  $('#retry').textContent=misses.length?'初玩中有 '+misses.length+' 人首次问心未出现候选。访谈中 '+count(r=>r.labels.will===1)
+    +' 人愿意再试，'+count(r=>r.labels.will===2)+' 人不愿意，'+count(r=>r.labels.will===3)+' 人没想好，'+count(r=>!r.labels.will)
+    +' 人未询问。记录中 '+count(r=>r.retry)+' 人在同局再次问心。':'';
   $('#extra').textContent=n?'初玩中跳过练习 '+nOf(r=>r.skip)+' 人，首战跳过计分 '+nOf(r=>r.skippedScore)
     +' 人，展开明细 '+nOf(r=>r.review)+' 人。首次选择前切过后台 '+nOf(r=>r.hidden)+' 人。':
     '先在下方标记玩家类型。熟手和续局保留在观察表中，不参与初玩统计。';
@@ -209,6 +232,11 @@ function list(){
     about.append(el('p',cost+(row.skip?' · 跳过练习':'')));
     about.append(el('p','记录 '+row.id+(row.hidden?' · 曾切后台':''),'meta'));
     inputs.append(field(row,'group','玩家类型',groups),field(row,'help','首战提示',assistance),field(row,'explain','讲清原因',understanding));
+    if(row.inquiries)about.append(el('p','问心第 '+row.inquiries));
+    if(row.missed){
+      const intent=field(row,'will','问心未中，还愿再试吗？',willingness);
+      intent.className='retry';inputs.append(intent);
+    }
     item.append(about,inputs);entries.append(item);
   }
   totals();
@@ -249,10 +277,11 @@ async function add(files){
   }
 }
 function exportCsv(){
-  const lines=[['记录编号','方案','开局','流派','玩家类型','菜单至文体毫秒','教学至文体毫秒','首战提示','讲清原因','主动收笔有回执','跳过练习','首战追加次数','追加灵感','跳过计分','展开明细','选文体前切后台']];
+  const lines=[['记录编号','方案','开局','流派','玩家类型','菜单至文体毫秒','教学至文体毫秒','首战提示','讲清原因','主动收笔有回执','跳过练习','首战追加次数','追加灵感','跳过计分','展开明细','选文体前切后台','问心记录','未中后重试意愿','未中后同局再试']];
   for(const r of selected())lines.push(['ID-'+r.id,r.variant,r.mode,r.school,groups[r.labels.group],r.style,r.fromTutorial,
     assistance[r.labels.help],understanding[r.labels.explain],boolWord(r.finish),boolWord(r.skip),r.appended,r.spent,
-    boolWord(r.skippedScore),boolWord(r.review),boolWord(r.hidden)]);
+    boolWord(r.skippedScore),boolWord(r.review),boolWord(r.hidden),r.inquiries,
+    r.missed?willingness[r.labels.will]:'',r.missed?(r.retry?'已重试':'未见记录'):'']);
   const body=lines.map(cells=>cells.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n');
   const a=document.createElement('a');
   const url=URL.createObjectURL(new Blob(['\uFEFF',body],{type:'text/csv;charset=utf-8'}));
