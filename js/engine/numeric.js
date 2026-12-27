@@ -166,6 +166,8 @@ export function normalizeNumericRates(config) {
     if (Array.isArray(value)) return value.forEach(normalizeNpcRates);
     if (!value || typeof value !== 'object') return;
     for (const [key, child] of Object.entries(value)) {
+      // 追加骰响应的 steps 和 cap 同为固定分。文风立意等招牌的 cap 仍为万分比。
+      if (key === 'cap' && value.template === 'sig_dice_response') continue;
       if (NPC_RATE_KEYS.has(key) && Number.isFinite(Number(child))) value[key] = fromBp(child);
       else if (key === 'threshold' && Number.isFinite(Number(child)) && Math.abs(Number(child)) <= SCALE.bp) value[key] = fromBp(child);
       else normalizeNpcRates(child);

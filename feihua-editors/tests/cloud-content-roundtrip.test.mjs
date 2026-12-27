@@ -28,6 +28,10 @@ assert.doesNotThrow(
   '仓库根目录的云端工程必须能被当前编辑器无损拉取'
 );
 
+const loaded=window.NPC.get().flatMap(t=>t.npcs||[]);
+const cap=id=>loaded.find(n=>n.id===id).mech.signature.cap;
+assert.deepEqual([cap('fan_jieyuan'),cap('npc_juren_1'),cap('yuwen_yuan')],[26,22,.1],
+  '编辑面板的追加骰封顶为分数，文风立意上限为比例');
 const applied = window.Common.buildProject(cloudProject._version);
 assert.deepEqual(
   Array.from(window.Common.projectDiffKeys(cloudProject, applied)),

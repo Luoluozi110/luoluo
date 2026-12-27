@@ -56,7 +56,17 @@
   function load(key, fallback) {
     try {
       const r = localStorage.getItem(PREFIX + key);
-      return r ? JSON.parse(r) : fallback;
+      if (!r) return fallback;
+      if (key !== 'npcs' && key !== 'sidequest_npcs') return JSON.parse(r);
+      // 旧编辑器的本地草稿曾将追加骰响应的整数封顶分除以一万。
+      // 只识别旧显示格式，不对导入的原始工程、比例上限或整数分二次换算。
+      return JSON.parse(r, (_, item) => {
+        if (item?.template === 'sig_dice_response' && item.cap > 0 && item.cap < 1) {
+          const points = Number(item.cap) * BP;
+          if (Math.abs(points - Math.round(points)) < 1e-8) item.cap = Math.round(points);
+        }
+        return item;
+      });
     } catch (e) { return fallback; }
   }
   function detectLegacyStorage() {
@@ -173,6 +183,7 @@
       if (!isObj(value) || seen.has(value)) return;
       seen.add(value);
       Object.entries(value).forEach(([key, child]) => {
+        if (key === 'cap' && value.template === 'sig_dice_response') return;
         if (NPC_RATE_KEYS.has(key) && Number.isFinite(Number(child))) value[key] = ratio(child);
         else if (key === 'threshold' && Number.isFinite(Number(child)) && Math.abs(Number(child)) <= BP) value[key] = ratio(child);
         else walkNpc(child, seen);
