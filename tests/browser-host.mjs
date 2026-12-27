@@ -7,6 +7,34 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+
+// 主操作使用纯色背景。读渲染结果以覆盖层叠、悬停与不同断点的变化。
+export async function checkPrimary(button) {
+  await button.waitFor();
+  const page=button.page();
+  const ratio=async()=>button.evaluate(el=>{
+    const style=getComputedStyle(el);
+    if(style.backgroundImage!=='none'||style.filter!=='none')return 0;
+    const luminance=rgb=>{
+      const [r,g,b]=rgb.match(/[\d.]+/g).map(Number).slice(0,3).map(n=>{
+        const c=n/255;
+        return c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4);
+      });
+      return r*.2126+g*.7152+b*.0722;
+    };
+    return (luminance(style.color)+.05)/(luminance(style.backgroundColor)+.05);
+  });
+  const settle=()=>button.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished.catch(()=>{}))));
+  await page.mouse.move(0,0);
+  await settle();
+  const normal=await ratio();
+  await button.hover();
+  await settle();
+  const hover=await ratio();
+  await page.mouse.move(0,0);
+  await settle();
+  assert.ok(Math.min(normal,hover)>=4.5,button+' 主操作对比度 '+[normal,hover].join('/'));
+}
 const mime = { '.js': 'text/javascript', '.html': 'text/html', '.json': 'application/json',
   '.css': 'text/css', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2',
   '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };

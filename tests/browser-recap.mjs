@@ -1,4 +1,4 @@
-import {withBrowser,matrix} from './browser-host.mjs';
+import {withBrowser,matrix,checkPrimary} from './browser-host.mjs';
 import {gameRules,repoRoot} from './rules-fixture.mjs';
 import {Game} from '../js/engine/game.js';
 import {createRunRandom} from '../js/engine/run-random.js';
@@ -41,6 +41,7 @@ await withBrowser(visit=>matrix(visit,async(page,shot)=>{
     return height>=43.9 && x>=0 && x+width<=innerWidth && y+height<=innerHeight &&
       el.contains(document.elementFromPoint(x+width/2,y+height/2));
   })),'结算按钮应可直接点击');
+  await checkPrimary(page.locator('[data-switch-school]'));
   await shot('recap');
   await page.locator('.result-growth summary').click();
   assert.match(await page.innerText('.crossrun-feedback >> nth=0'),/造诣|熟练度/);

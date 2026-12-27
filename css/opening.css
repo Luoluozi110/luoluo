@@ -1,6 +1,6 @@
 /* 卷首与择派共用一套纸色、印色、墨色。插图沿用棋盘书院，窄屏只取轻量版。 */
 #schoolScreen:has(.opening-book, .school-picker, .guide-shell) {
-  --pine: #164944; --seal: #9c3927; --umber: #765636; --line: #cbb795;
+  --pine: #164944; --umber: #765636; --line: #cbb795;
   --book-ink: #202f2e; --tint: #fbf5e6;
   --reading-font: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
   background:

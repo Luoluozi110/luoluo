@@ -1,4 +1,4 @@
-import {withBrowser,matrix} from './browser-host.mjs';
+import {withBrowser,matrix,checkPrimary} from './browser-host.mjs';
 import {gameRules} from './rules-fixture.mjs';
 import {Game} from '../js/engine/game.js';
 import {createRunRandom} from '../js/engine/run-random.js';
@@ -39,6 +39,7 @@ await withBrowser(visit=>matrix(visit,async(page,shot)=>{
   const stamps=variant?['留笔','添油']:['还笔','掩卷'];
   assert.deepEqual(await modal.locator('.story-seal').allTextContents(),stamps);
   const ok=modal.locator('[data-ok]');
+  await checkPrimary(ok);
   const clickable=el=>{
     const r=el.getBoundingClientRect();
     const hits=[3,r.width/2,r.width-3].map(x=>document.elementFromPoint(r.x+x,r.y+r.height/2));

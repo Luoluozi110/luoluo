@@ -1,5 +1,5 @@
 @import url('./route-preview.css?v=20261227-b2ff895bd50b');
-@import url('./opening.css?v=20261227-a4c1db035001');
+@import url('./opening.css?v=20261227-b23130e8979d');
 /* ui.css —— HUD、题卡、事件卡、战斗台、结算 */
 
 /* ========================================================== HUD */
@@ -2117,7 +2117,7 @@ button.album-card:hover { transform: translateY(-4px); box-shadow: 0 10px 22px r
   position:static; width:44px; height:44px; margin:0; padding:0; flex:0 0 44px; background:#dcd1b5;
 }
 #battleStage.on .bt-banner .bg2 { flex:1; min-width:0; }
-#battleStage.on #btClose { background:#9a4229; border:1px solid #c1825c; color:#fff6dd; }
+#battleStage.on #btClose { border:1px solid #c1825c; }
 #battleStage.on .bt-affinity { font-size:14px; color:#355e50; line-height:1.4; }
 #battleStage.on .pick .home { background:#72512e; }
 @media (max-width:440px) {
@@ -2155,7 +2155,6 @@ button.album-card:hover { transform: translateY(-4px); box-shadow: 0 10px 22px r
 .main-menu-modal .mtitle { justify-content:center; }
 .main-menu-modal [data-config-status] { font-size:13px; line-height:1.5; text-align:center; margin:5px 0 0; color:#64513d; }
 .main-menu-modal .menu-item { min-height:44px; padding:8px; border-radius:8px; }
-.main-menu-modal [data-setting-back] { background:#963f28; border-color:#753322; color:#fff5df; }
 .sound-controls [data-setting-audio] { background:#355a50; }
 .sound-controls [data-setting-audio][aria-pressed=false] { background:#615242; }
 
@@ -2268,10 +2267,7 @@ body:has(#modalLayer .overlay:not(.gameMenu):not(.is-hidden)) #menuBtn:not(.on) 
 .config-cloud { border-top:1px solid rgba(111,76,46,.22); }
 .config-cloud summary { line-height:44px; cursor:pointer; }
 
-.config-modal #cfgApply {
-  background:#963f28; color:#fff5df; border-color:#753322;
-  box-shadow:0 3px 0 #682d1e;
-}
+.config-modal #cfgApply { box-shadow:0 3px 0 #682d1e; }
 .menu-config-notice {
   position:fixed; z-index:30000; top:calc(var(--safe-top,0px) + 10px); left:50%;
   transform:translateX(-50%); width:max-content; max-width:calc(100vw - 32px);

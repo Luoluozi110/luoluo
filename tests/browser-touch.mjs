@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { withBrowser, matrix } from './browser-host.mjs';
+import { withBrowser, matrix, checkPrimary } from './browser-host.mjs';
 
 async function hit(page, selector) {
   const button = page.locator(selector).first();
@@ -21,6 +21,7 @@ await withBrowser(visit => matrix(visit, async (page, shot) => {
   await page.click('[data-school-confirm]');
   await page.locator('#modalLayer .ob-intro [data-ok]').waitFor();
   await page.waitForTimeout(510);
+  await checkPrimary(page.locator('[data-practice-now]'));
   await shot('intro');
   await hit(page, '#modalLayer .ob-intro [data-ok]');
   await page.click('#modalLayer .stage-intro button');
