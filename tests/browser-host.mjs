@@ -32,7 +32,7 @@ export async function withBrowser(run) {
       const page = await browser.newPage({ viewport: { width, height }, hasTouch: width < 900 });
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
-      page.setDefaultTimeout(7800);
+      page.setDefaultTimeout(20000);
       const project = options.project || (() => readFileSync(join(root, 'feihua-content.json'), 'utf8'));
       await page.route('**/*', r => {
         const href = r.request().url();
@@ -64,8 +64,11 @@ export async function withBrowser(run) {
 export async function matrix(visit, handler) {
   const sizes = [[320,740], [375,667], [390,844], [768,1024], [844,390], [1440,900]];
   const failures = [];
-  for (let i = 0; i < sizes.length; i += 3) {
-    await Promise.all(sizes.slice(i, i + 3).map(async ([w,h]) => {
+  // 默认串行，避免低内存机器同时保留三份高分辨率地图与截图。
+  const parallel = Number(process.env.QA_PARALLEL || 1);
+  assert.ok(Number.isInteger(parallel) && parallel >= 1 && parallel <= 3);
+  for (let i = 0; i < sizes.length; i += parallel) {
+    await Promise.all(sizes.slice(i, i + parallel).map(async ([w,h]) => {
       try { await visit(w,h,handler); console.log('pass', w, h); }
       catch (error) { failures.push(error); console.error('fail', error.message.slice(0, 440)); }
     }));

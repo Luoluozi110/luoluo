@@ -367,7 +367,8 @@
   width: min(680px, calc(100vw - var(--safe-left) - var(--safe-right) - 36px));
   max-height: min(88vh, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 36px));
   overflow: auto; overscroll-behavior: contain;
-  animation: popIn .44s var(--ease-back);
+  /* 第一帧就保留最终按钮位置和触区，避免缩放入场时落点发生偏移。 */
+  animation: fadeIn .16s ease-out;
   border: 1.5px solid rgba(120,100,70,.5);
   scrollbar-gutter: stable;
 }
@@ -2285,4 +2286,9 @@ body:has(#modalLayer .overlay:not(.gameMenu):not(.is-hidden)) #menuBtn:not(.on) 
 }
 #modalLayer [role="dialog"][tabindex="-1"]:focus-visible {
   outline:2px solid #35665e; outline-offset:-4px;
+}
+
+.modal.stage-intro .btn, .quiz-modal [data-ok] { min-height:44px; }
+@media (prefers-reduced-motion:reduce) {
+  #modalLayer .modal { animation:none; }
 }
