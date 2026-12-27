@@ -112,6 +112,7 @@ async function trace(school,seed,mp=false,restores=[]) {
   reset();
   const history=[];
   const rolls=[];
+  let restored=0;
   let g;
   if (mp) g=startGame({schoolId:school,seed,autoAnswer:true}).game;
   else {
@@ -142,19 +143,27 @@ async function trace(school,seed,mp=false,restores=[]) {
       assert.equal(saveCurrentRun(g).where,'local');
       const load=resumeGame({autoAnswer:true});
       assert.equal(load.ok,true,load.error);
+      restored++;
       g=load.game;
       listen();
     }
   }
+  assert.equal(restored,restores.length,'计划内的每次读档均需执行');
   return history;
 }
 
-for(const {id} of RAW_CONFIG.schools) test('同配置、同输入，网页与小程序逐回合一致，含十次读档 '+id,async()=>{
-  const web=await trace(id,301);
-  const mp=await trace(id,301,true);
-  const resume=await trace(id,301,true,[1,2,3,4,5,6,7,8,9,10]);
-  assert.ok(web.length>=10 && web.some(t=>t.rewards.length));
+// 同时保留短局和长局。读档穿过阶段门，检查账单、流派奖励与随机序列。
+for(const {id} of RAW_CONFIG.schools) for (const [seed,restores] of [
+  [301,[1,2,3,4,5,6,7,8,9,10]],
+  [7,[1,5,10,15,20,25,30,35,40,45]]
+]) test('双端逐回合一致，含十次读档 '+id+' 种子 '+seed,async()=>{
+  const web=await trace(id,seed);
+  const mp=await trace(id,seed,true);
+  const resume=await trace(id,seed,true,restores);
+  assert.ok(web.at(-1).turn>=restores.at(-1) && web.some(t=>t.rewards.length));
+  assert.equal(web.at(-1).over,true);
   for (const [i,step] of web.entries()) {
+    assert.equal(new Set(step.rewards).size,step.rewards.length,id+' 重复发奖 '+i);
     assert.deepEqual(mp[i],step,id+' 双端回合 '+i);
     assert.deepEqual(resume[i],step,id+' 续玩回合 '+i);
   }
