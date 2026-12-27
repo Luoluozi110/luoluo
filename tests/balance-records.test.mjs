@@ -8,6 +8,42 @@ const sum=(rows,get)=>rows.reduce((s,r)=>s+get(r),0);
 const total=o=>Object.values(o).reduce((a,b)=>a+b,0);
 const source=file('board-and-palace'),sensitivity=file('sensitivity'),before=file('before-lian');
 const reports=[before,source,sensitivity];
+test('v28 追加骰响应复测，保守和克制策略完全不变，各组按同一千个种子比较',()=>{
+  const prev=file('before-cap'),current=file('after-cap');
+  assert.equal(prev.version,28);
+  assert.equal(current.version,28);
+  assert.equal(prev.seeds,1000);
+  assert.equal(current.seeds,prev.seeds);
+  assert.equal(current.accuracy,prev.accuracy);
+  assert.deepEqual(prev.results,source.results.filter(r=>r.variant==='original'));
+  assert.deepEqual(current.policies,prev.policies);
+  const expected={
+    original:[8993,7847,5435,529,27239], 'early-four':[8989,7644,5225,557,36633],
+    interactive:[8952,7047,4622,543,47540], 'qishi-test':[8993,7728,5105,504,27239],
+    'extra-four':[8996,8007,5625,557,27239],palace:[8993,7847,5435,529,27239],poetry:[8993,7847,5435,529,27239]
+  };
+  assert.deepEqual(new Set(current.variants),new Set(Object.keys(expected)));
+  assert.equal(sum(current.results,x=>x.seeds),63000);
+  for(const v of current.variants){
+    const rows=current.results.filter(r=>r.variant===v);
+    assert.equal(rows.length,9);
+    assert.deepEqual(new Set(rows.map(x=>x.school+'/'+x.policy)),new Set(prev.results.map(x=>x.school+'/'+x.policy)));
+    assert.deepEqual([...[1,2,3].map(i=>sum(rows,x=>x.gates[i].reached)),sum(rows,x=>x.endings.jinbang),sum(rows,x=>x.encounters)],expected[v]);
+    for(const row of rows){
+      assert.equal(row.gates[0].reached,row.seeds);
+      assert.equal(total(row.endings),row.seeds);
+      assert.equal(total(row.fengbi),row.endings.fengbi);
+      assert.equal(total(row.selected),row.battles);
+      assert.equal(total(row.npcStyles),row.battles);
+      assert.equal(row.repeated,0);
+      assert.equal(row.gates[3].reached,row.endings.jinbang+row.endings.palace);
+      if(v==='original' && row.policy!=='low')assert.deepEqual(row,prev.results.find(p=>p.school===row.school&&p.policy===row.policy));
+    }
+    if(v==='original'){
+      assert.deepEqual(['battles','wins','extra','echoEligible','echoHits'].map(k=>sum(rows,x=>x[k])),[131089,25718,11547,2867,2546]);
+    }
+  }
+});
 test('七万二千局均按流派、策略和门槛分组，封笔与胜负总数闭合',()=>{
   for (const r of reports){
     assert.equal(r.seeds,1000);
